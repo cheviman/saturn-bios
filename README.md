@@ -27,7 +27,7 @@ data in it, and it goes where that one goes.
 - **Six languages**, the ones of the console's own BIOS.
 - **Programs find what they expect**: the services in work RAM, the backup library, and the registers as the console leaves them,
   measured one by one ([what a program finds](docs/first-state.md)).
-- **When a disc doesn't start, it says why**, on the screen and on the serial port ([the reasons](#when-a-disc-doesnt-start)).
+- **When a disc doesn't start, it says why**, on the screen and on the serial port.
 - **A cartridge with a program of its own starts first**, unless SETTINGS says otherwise. Holding C at power on starts it anyway.
   It was tried on an emulator, on RAM made to look like a cartridge, and not on a real one.
 
@@ -67,7 +67,8 @@ Download `saturn-bios.bin` and give it to the emulator as its BIOS:
 | Yabause | choose the file as the BIOS in its settings |
 
 It has been tried on chevoz (the one in Janus 0.1.0), Ymir 0.4.4-dev, Mednafen 1.32.1 and Yabause 0.9.15. On Yabause the start, the menu
-and a disc were tried, and not yet the music, the saves and the settings.
+and a disc of ours were tried, and not yet the music, the saves and the settings. It didn't find Daytona USA's disc, with this ROM or with
+the console's own.
 
 ## What starts on it
 
@@ -122,23 +123,6 @@ the screen: 1,987 checks. No console BIOS is needed.
 | `assets/` | the programs that draw the pictures, work out the cubes' fall and hold the words in each language |
 | `tests/` | the checks |
 | `docs/` | [the plan](docs/plan.md), [what a program finds](docs/first-state.md) and [the clean room's rules](docs/cleanroom.md) |
-
-## When a disc doesn't start
-
-The whole screen takes a colour, with the reason written on it, and the serial port says it too. If it was the disc, START goes to
-the menu.
-
-| Colour | Why |
-|---|---|
-| red | no disc, or the CD block doesn't answer |
-| magenta | the CD block rejected a command |
-| yellow | the disc has no IP.BIN header |
-| orange | the IP.BIN says it is longer than its 16 sectors |
-| grey | sector 16 is not an ISO 9660 volume |
-| cyan | no first file in the root directory |
-| white | the first file doesn't fit at the IP.BIN's 1st read address |
-| blue | a CPU exception with nothing to handle it |
-| green | a service of the console's BIOS this ROM doesn't have; the screen gives its address |
 
 ## Questions
 
