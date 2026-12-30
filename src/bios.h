@@ -10,7 +10,7 @@
 #ifndef SATURN_BIOS_H
 #define SATURN_BIOS_H
 
-#define BIOS_SIGNATURE		"SATURN-BIOS 0.2.0"	/* at ROM offset 10H: this is not the console's BIOS; the release's version */
+#define BIOS_SIGNATURE		"SATURN-BIOS 0.2.1"	/* at ROM offset 10H: this is not the console's BIOS; the release's version */
 
 /* SR with I3-I0 at 1111 and every other bit 0 (SH7604 hardware manual, figure 2.2). */
 #define SR_MASKED		0x000000F0
