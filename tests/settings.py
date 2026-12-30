@@ -99,7 +99,7 @@ def cases(tools):
 			return [(up == menu, f"{name}: " + ("the menu" if up else "no menu") + f"\n{screen.text}")] + (has(screen, *wanted) if menu else [])
 		return together([
 			lambda: one("start-menu", "b2000000", "LEFT RIGHT: CHOOSE"),
-			lambda: one("start-menu-es", "b2000003", "←→: ELEGIR   A: ENTRAR", "JUGAR EL DISCO"),
+			lambda: one("start-menu-es", "b2000003", "←→: ELEGIR   A: ENTRAR"),
 			lambda: one("start-disc", "b1000000", menu=False),
 			lambda: one("start-none", "00000000", menu=False),
 			lambda: one("start-not-ours", "02000000", menu=False),
@@ -169,9 +169,10 @@ def cases(tools):
 			(not known - set().union(*literal.values()), f"in no source: {sorted(known - set().union(*literal.values()))}"), (len(known) > 100, f"{len(known)} texts")]
 
 	def spoken():
-		"""Each language, chosen in the screen: the menu's six hints, and no English one left."""
+		"""Each language, chosen in the screen: all that the menu says at each of its six options, which is its buttons and, where the
+		disc is needed, that there is none."""
 		rows = {row[0]: row for _, row in texts.rows()}
-		hints = ["LANGUAGE, CLOCK, POWER ON", "A MUSIC CD, OR A GAME'S MUSIC", "THE GAMES' SAVES: COPY, DELETE", "WHAT IS PLUGGED IN, EVERY BUTTON", "NO DISC IN THE DRIVE", "NO DISC IN THE DRIVE"]
+		pages = [["LEFT RIGHT: CHOOSE   A: ENTER"]] * 4 + [["NO DISC IN THE DRIVE", "LEFT RIGHT: CHOOSE   A: ENTER"]] * 2
 
 		def said(text):
 			return texts.decoded(texts.encoded(text))
@@ -185,11 +186,11 @@ def cases(tools):
 				out += has(console.screen(), said(rows["MONDAY"][number]), said(rows["AT POWER ON"][number]))
 				console.press("b")
 				console.run(COMES)
-				for hint in hints:
+				for page in pages:
 					console.run(10)
 					screen = console.screen()
-					out += has(screen, said(rows[hint][number]), said(rows["LEFT RIGHT: CHOOSE   A: ENTER"][number]))
-					out.append((hint not in screen.text, f"{texts.LANGUAGES[number]}: still in English: {hint}"))
+					lines, good = [line.strip() for line in screen.text.split("\n") if line.strip()], [said(rows[text][number]) for text in page]
+					out.append((lines == good, f"{texts.LANGUAGES[number]}, {screen.title}: it says {lines}, not {good}"))
 					console.press("left")
 			return out
 		return together([lambda n=n: one(n) for n in range(1, 6)])

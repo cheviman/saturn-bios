@@ -200,7 +200,8 @@ def cases(tools):
 			out = [(console.memory(0x26000B00, 4) == b"\xB0\x07\x00\x03", "the disc doesn't start, and it is told (boot.py's failure-3 has the screen)")]
 			out.append((console.memory(0x25E00000, 2) == b"\x83\xFF", "the failure's colour behind it"))
 			console.press("start")
-			return out + has(console.until("PLAY THE DISC", 60), "PLAY THE DISC THAT IS IN")
+			screen = console.until("CHOOSE", 60)
+			return out + [(screen.title == "START", "START: the menu")] + has(screen, "CHOOSE")
 
 	def ports(kinds):
 		"""Port 2 with each kind, port 1 with the pad that got here."""
@@ -284,7 +285,7 @@ def cases(tools):
 				out.append(((console.screen().title == "CONTROLLERS" and "PORT 1" in console.screen().text) == stays, f"{button} held {frames} frames {'stays' if stays else 'leaves'}"))
 			colours = console.memory(0x25F00200, art.BACK_COLOURS * 2)
 			out.append((colours == (Path(tools.rom).parent / "art.bin").read_bytes()[:art.BACK_COLOURS * 2], "and the background has its colours back"))
-			return out + has(console.screen(), "WHAT IS PLUGGED IN, EVERY BUTTON")
+			return out + has(console.screen(), "CHOOSE")
 
 	def by_input():
 		cue, _ = make("menu-input")
@@ -465,8 +466,8 @@ def cases(tools):
 					if named(sprites(console))[1]:
 						break
 				console.press("start")
-				screen = console.until("PLAY THE DISC", 60, 10)
-				out.append((screen.title == "START" and "PLAY THE DISC" in screen.text, f"START {when}: the menu"))
+				screen = console.until("CHOOSE", 60, 10)
+				out.append((screen.title == "START" and "CHOOSE" in screen.text, f"START {when}: the menu"))
 				console.run(200)
 				out.append((console.screen().title == "START", "and it stays there"))
 		return out

@@ -148,8 +148,8 @@ Download `saturn-bios.bin` and give it to the emulator as its BIOS:
 | Mednafen | `mednafen -force_module ss -ss.bios_sanity 0 -ss.bios_jp <the file> -ss.bios_na_eu <the file> <disc.cue>` |
 | Yabause | choose the file as the BIOS in its settings |
 
-There is a second ROM, `saturn-bios-headless.bin`, for automated tests and for who writes an emulator: no animation and no menu. It starts the
-disc that is in, whatever SETTINGS says, and a failure is a plain colour on the screen and a line on the serial port. A program finds the same
+There is a second ROM, `saturn-bios-headless.bin`, for automated tests and for who writes an emulator: no animation and no menu. It boots the
+inserted disc, whatever SETTINGS says, and a failure is a plain colour on the screen and a line on the serial port. A program finds the same
 state on both.
 
 It has been tried on chevoz (the one in Janus 0.1.0), Ymir 0.4.4-dev, Mednafen 1.32.1 and Yabause 0.9.15. On Yabause the start, the menu

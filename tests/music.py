@@ -199,7 +199,7 @@ def cases(tools):
 				console.run(COMES)
 				console.press("right", "right")
 				console.run(20)
-				out += has(console.screen(), "PLAY THE DISC")
+				out += [(console.screen().title == "START", "START's cube")]
 				console.press("a")
 				console.run(COMES + 20)
 				return out + has(console.until("PLAY, PAUSE"), "STOPPED")

@@ -101,19 +101,8 @@ int __attribute__((noinline)) disc_try(void (*read)(void))
 #define SHAKE_FRAMES	24
 #define FULL		256
 
-static const struct
-{
-	const char *what;
-	void (*screen)(void);		/* 0: not made yet */
-} options[CUBES] =
-{
-	{ "PLAY THE DISC THAT IS IN", 0 },
-	{ "WHAT IS ON IT: TRACKS, FILES, BYTES", disc_screen },
-	{ "WHAT IS PLUGGED IN, EVERY BUTTON", controllers_screen },
-	{ "THE GAMES' SAVES: COPY, DELETE", saves_screen },
-	{ "A MUSIC CD, OR A GAME'S MUSIC", music_screen },
-	{ "LANGUAGE, CLOCK, POWER ON", settings_screen },
-};
+/* What each cube opens. START's is 0: it has no screen, it starts the disc. */
+static void (* const screens[CUBES])(void) = { 0, disc_screen, controllers_screen, saves_screen, music_screen, settings_screen };
 
 /* A frame of the cubes: they are drawn while the last ones are shown. */
 static void cubes_frame(void)
@@ -192,18 +181,20 @@ static void toss(uint32_t side)
 	W->pressed = 0;
 }
 
+/* The option's name and its buttons. It isn't explained: the name says it. Over the buttons, only what can't be known without
+ * being told: that there is no disc, that it is being read, that there is a cartridge to start. */
 static void option_words(int at, enum drive drive, int waiting)
 {
-	const char *what = options[at].what;
+	const char *drive_says = at <= TITLE_DISC && drive == DRIVE_EMPTY ? "NO DISC IN THE DRIVE" : waiting ? "THE DRIVE IS READING THE DISC..." : 0;
+	const int cart = at == TITLE_START && cart_there();
+	uint32_t y = HINT_AT + 1 - (drive_says != 0) - (cart != 0);
 
-	if(at <= TITLE_DISC && drive == DRIVE_EMPTY) what = "NO DISC IN THE DRIVE";
-	else if(waiting) what = "THE DRIVE IS READING THE DISC...";
 	text_clear();
 	put_title(2, 1, (uint32_t)at);
-	put_panel(1, HINT_AT, TEXT_COLUMNS - 2, 2);
-	put(2, HINT_AT, TEXT, what);
-	put(2, HINT_AT + 1, TEXT_DIM, "LEFT RIGHT: CHOOSE   A: ENTER");
-	if(at == TITLE_START && cart_there()) put(2, HINT_AT - 1, TEXT_TITLE, "C: START THE CARTRIDGE");
+	put_panel(1, y, TEXT_COLUMNS - 2, HINT_AT + 2 - y);
+	if(cart) put(2, y++, TEXT_TITLE, "C: START THE CARTRIDGE");
+	if(drive_says) put(2, y++, TEXT, drive_says);
+	put(2, y, TEXT_DIM, "LEFT RIGHT: CHOOSE   A: ENTER");
 }
 
 static void toc_read(void)
@@ -288,7 +279,7 @@ static void open(int at)
 	scene_light(160);
 	W->light = LIGHT_FRAMES;
 	W->pressed = 0;
-	options[at].screen();
+	screens[at]();
 	W->hidden = 0;
 	come_go(at, 1);
 }
@@ -351,7 +342,7 @@ enum go menu(uint32_t stay)
 			waiting = 1;
 			continue;
 		}
-		if((at != TITLE_START && !options[at].screen) || (at <= TITLE_DISC && drive == DRIVE_EMPTY))
+		if((at != TITLE_START && !screens[at]) || (at <= TITLE_DISC && drive == DRIVE_EMPTY))
 		{
 			waiting = 0;
 			shake = SHAKE_FRAMES;
