@@ -93,9 +93,10 @@ def record(name, extent, size, flags):
 		both(1, "H") + bytes([len(name)]) + name).ljust(length, b"\0")
 
 
-def disc(folder, name, ip, file, volume=True, before=True):
+def disc(folder, name, ip, file, volume=True, before=True, at=None, size=None):
 	"""A .cue and its 2048-byte .iso: the IP.BIN at sector 0, the volume descriptor at 16, the root at 18 with a folder
-	AAA before the file, when there is one (`before` False: with no folder, as the console's BIOS takes the first entry)."""
+	AAA before the file, when there is one (`before` False: with no folder, as the console's BIOS takes the first entry).
+	`at`, `size`: the sector and the bytes the directory says the file has, in place of its own."""
 	root_at, sub_at, file_at = 18, 19, 20
 	sectors = file_at + (len(file or b"") + SECTOR - 1) // SECTOR + 150
 	image = bytearray(sectors * SECTOR)
@@ -109,7 +110,7 @@ def disc(folder, name, ip, file, volume=True, before=True):
 	if before:
 		root += record(b"AAA", sub_at, SECTOR, 2)
 	if file is not None:
-		root += record(b"B.BIN;1", file_at, len(file), 0)
+		root += record(b"B.BIN;1", at or file_at, size or len(file), 0)
 		put(file_at, file)
 	put(root_at, root)
 	put(sub_at, record(b"\0", sub_at, SECTOR, 2) + record(b"\1", root_at, SECTOR, 2))

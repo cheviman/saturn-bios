@@ -1,0 +1,79 @@
+# The ROM built on Linux, macOS and Windows with Janus's toolchain, the three compared byte for byte, and its tests run in chevoz on
+# Linux and macOS. No console BIOS is here, so what needs one isn't run (tests/run.py asks for none).
+name: tests
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "assets/**", "tests/**", "build.py", ".github/workflows/tests.yml"]
+
+jobs:
+  rom:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            package: janus-0.1.0-linux-x64.tar.xz
+            sum: f161b44c1440e24b0797d9e95aff38a70b372f071e0e31b175106d3fc7bf1ad9
+          - os: macos-15
+            package: janus-0.1.0-macos-universal.tar.xz
+            sum: b7b660d6653fb291ed34ff8658450a8df6fbadb5a0c16b853660a5573e3dbfe6
+          - os: windows-2022
+            package: janus-0.1.0-windows-x64.zip
+            sum: 2b1982cbd16d84ea8f746860a23c4865da630488489f33d060d821b3dc391e81
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Janus's toolchain
+        run: |
+          curl -sSfL -o "${{ matrix.package }}" "https://github.com/cheviman/saturn-fullset/releases/download/v0.1.0/${{ matrix.package }}"
+          python -c "import hashlib,sys; sys.exit(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest() != sys.argv[2])" "${{ matrix.package }}" "${{ matrix.sum }}"
+          mkdir janus
+          case "${{ matrix.package }}" in
+            *.zip) 7z x -y -bso0 -ojanus "${{ matrix.package }}" ;;
+            *) tar -xJf "${{ matrix.package }}" -C janus ;;
+          esac
+          at=$(ls -d "$PWD"/janus/*/)
+          if [ "$RUNNER_OS" = Windows ]; then at=$(cygpath -m "$at"); fi
+          echo "SATURN_TOOLCHAIN=${at%/}" >> "$GITHUB_ENV"
+
+      - name: The ROM
+        run: |
+          python build.py
+          python -c "import hashlib; print(hashlib.sha1(open('build/saturn-bios.bin','rb').read()).hexdigest())" | tr -d '\r' | tee "rom-$RUNNER_OS.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rom-${{ runner.os }}
+          path: rom-${{ runner.os }}.txt
+
+      # On Windows they are run by hand before a change goes up.
+      - name: The tests
+        if: runner.os != 'Windows'
+        run: python -u tests/run.py --jobs 4
+
+  same:
+    needs: rom
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      # macOS's machines aren't always to be had: it is compared by itself, so that the other two are told apart from it.
+      - name: Linux's ROM is Windows's
+        run: |
+          echo "::notice::Linux $(cat rom-Linux.txt), Windows $(cat rom-Windows.txt), macOS $(cat rom-macOS.txt || echo not built)"
+          cmp rom-Linux.txt rom-Windows.txt
+      - name: Linux's ROM is macOS's
+        run: cmp rom-Linux.txt rom-macOS.txt

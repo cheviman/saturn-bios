@@ -192,7 +192,12 @@ def cases(tools):
 	def after_failure():
 		cue, _ = make("menu-failure", ip=tools.ip(ident=b"SEGA SEGAMEGACD "))
 		with Console(tools, cue, start=False) as console:
-			out = has(console.until("START: MENU"), "SATURN-BIOS", "the disc has no IP.BIN header", "START: MENU")
+			for _ in range(DISC_READ // 10):
+				if console.memory(0x26000B00, 4) == b"\xB0\x07\x00\x03":	# bios.h's FAIL_WORD
+					break
+				console.run(10)
+			console.run(30)
+			out = [(console.memory(0x26000B00, 4) == b"\xB0\x07\x00\x03", "the disc doesn't start, and it is told (boot.py's failure-3 has the screen)")]
 			out.append((console.memory(0x25E00000, 2) == b"\x83\xFF", "the failure's colour behind it"))
 			console.press("start")
 			return out + has(console.until("PLAY THE DISC", 60), "PLAY THE DISC THAT IS IN")

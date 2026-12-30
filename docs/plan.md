@@ -15,6 +15,7 @@ order, and what each step still lacks.
 | 5 | **SAVES and SETTINGS** | `saves-*`, `settings-*`. //? Turned off while a save is written over another, the old one is lost: the library can't change a name. What to do at power on is in SMEM1, under a mark of this ROM's: //? what the console's BIOS keeps in SMEM1 to SMEM3 isn't known |
 | 5b | **DISC and CONTROLLERS**. The Saturn pad and the 3D Control Pad are drawn, the other nine kinds are in words | `menu-*` |
 | 6 | **MUSIC**. The disc is as Sebas asked: the Dreamcast player's, in blue | `music-*`; played on Ymir and Mednafen too |
+| | **What to do when a disc doesn't start** (#6): nine screens in the titles' letters, in the six languages | `failure-1` to `failure-9`, dot by dot, each brought up by a disc with that wrong with it |
 | | **Discs with none of Sega's pieces** (#3): the SDK's `IP_CODE OWN` makes them, and they start here | saturn-fullset's `docs/decisions.md`: 59 samples run on this ROM, and the console's BIOS refuses them |
 | | **The six languages** ([`assets/texts.py`](../assets/texts.py)) | `texts`, `languages`. //? Left: someone who speaks German, French, Italian and Japanese to read them |
 

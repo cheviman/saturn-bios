@@ -43,6 +43,7 @@ def main():
 	parser.add_argument("--only", default="")
 	parser.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
 	args = parser.parse_args()
+	sys.stdout.reconfigure(encoding="utf-8")	# what a screen says, in its language
 	headless = args.headless or Path(args.toolchain) / "bin" / ("chevoz_headless" + (".exe" if os.name == "nt" else ""))
 	tools = disc.Tools(args.toolchain, headless, args.rom, args.work)
 	cases = [c for c in boot.cases(tools) + menu.cases(tools) + music.cases(tools) + saves.cases(tools) + saves_safe.cases(tools) + settings.cases(tools) + state.cases(tools) + slave.cases(tools) + backup.cases(tools) if re.search(args.only, c[0])]

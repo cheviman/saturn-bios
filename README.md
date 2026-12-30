@@ -29,7 +29,11 @@ data in it, and it goes where that one goes.
 - **Six languages**, the ones of the console's own BIOS.
 - **Programs find what they expect**: the services in work RAM, the backup library, and the registers as the console leaves them,
   measured one by one ([what a program finds](docs/first-state.md)).
-- **When a disc doesn't start, it says why**, on the screen and on the serial port.
+- **When a disc doesn't start, it says what to do**, in your language, and under it the reason for who made the disc, which the serial
+  port has too. Each reason has its colour.
+
+  ![This is not a Saturn disc: put a Saturn game in](docs/img/failure.png)
+
 - **A cartridge with a program of its own starts first**, unless SETTINGS says otherwise. Holding C at power on starts it anyway.
   It was tried on an emulator, on RAM made to look like a cartridge, and not on a real one.
 
@@ -196,8 +200,8 @@ the screen: 2,001 checks. No console BIOS is needed.
 
 | Folder | What |
 |---|---|
-| `src/` | the ROM. `boot.c` starts the console and the disc, `services.c` has what programs call, `cdblock.c` the drive, `backup.c` the saves' library; `rain.c` is the start with a disc in; `menu.c`, `disc.c`, `controllers.c`, `saves.c`, `music.c` and `settings.c` are what you see |
-| `assets/` | the programs that draw the pictures, work out the menu cubes' fall and hold the words in each language |
+| `src/` | the ROM. `boot.c` starts the console and the disc, `services.c` has what programs call, `cdblock.c` the drive, `backup.c` the saves' library; `rain.c` is the start with a disc in; `letters.c` writes what a failure's screen says; `menu.c`, `disc.c`, `controllers.c`, `saves.c`, `music.c` and `settings.c` are what you see |
+| `assets/` | the programs that draw the pictures and the letters, work out the menu cubes' fall and hold the words in each language |
 | `tests/` | the checks |
 | `docs/` | [the plan](docs/plan.md), [what a program finds](docs/first-state.md) and [the clean room's rules](docs/cleanroom.md) |
 

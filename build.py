@@ -22,13 +22,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "assets"))
 import art
 import cd
+import letters
 import pads
 import rain
 import texts
 
 HERE = Path(__file__).resolve().parent
 ROM_BYTES = 0x80000
-SOURCES = ["boot", "services", "cdblock", "backup", "pads", "text", "font", "cubes", "rain", "menu", "disc", "controllers", "saves", "music", "settings"]
+SOURCES = ["boot", "services", "cdblock", "backup", "pads", "text", "letters", "font", "cubes", "rain", "menu", "disc", "controllers", "saves", "music", "settings"]
 FLAGS = ["-m2", "-mb", "-Os", "-ffreestanding", "-fno-tree-loop-distribute-patterns", "-nostdlib", "-Wall", "-Wextra",
 	"-Werror", "-Wl,--no-warn-rwx-segments"]
 
@@ -48,6 +49,7 @@ def build(toolchain, out, flags=()):
 	cd.build(out)
 	rain.build(out)
 	texts.build(out)
+	letters.build(out)
 	subprocess.run([tool(toolchain, "sh2eb-elf-gcc"), *FLAGS, *flags, f"-Wa,-I{out}", "-T", str(src / "bios.ld"), str(src / "start.S"),
 		*(str(src / f"{name}.c") for name in SOURCES), "-lgcc", f"-Wl,-Map={out / 'saturn-bios.map'}", "-o", str(elf)],
 		check=True)

@@ -2,15 +2,15 @@
  * Name:        bios.h
  * Description: The places saturn-bios and its test programs share: the work RAM's vector tables and services, and the
  *              failures the ROM shows. From saturn-chevoz's firmware/bootrom (cheviman/saturn-chevoz#335).
- * Version:     0.5.0
+ * Version:     0.5.1
  * Created:     26-12-2026
- * Modified:    29-12-2026
+ * Modified:    30-12-2026
  * Author:      Sebastian Toyos
  */
 #ifndef SATURN_BIOS_H
 #define SATURN_BIOS_H
 
-#define BIOS_SIGNATURE		"SATURN-BIOS 0.5"	/* at ROM offset 10H: this is not the console's BIOS */
+#define BIOS_SIGNATURE		"SATURN-BIOS 0.2.0"	/* at ROM offset 10H: this is not the console's BIOS; the release's version */
 
 /* SR with I3-I0 at 1111 and every other bit 0 (SH7604 hardware manual, figure 2.2). */
 #define SR_MASKED		0x000000F0

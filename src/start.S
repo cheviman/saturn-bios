@@ -155,6 +155,11 @@ _rain_art:
 	.global	_texts
 _texts:
 	.incbin	"texts.bin"
+/* The letters of the failures' screen (letters.py). */
+	.align	2
+	.global	_letters_art
+_letters_art:
+	.incbin	"letters.bin"
 	.text
 
 /* The SCU's interrupts, vectors 40H-5FH. Written from the SH7604 hardware manual (exception handling: SR and PC are

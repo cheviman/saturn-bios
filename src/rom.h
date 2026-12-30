@@ -138,12 +138,24 @@ void picture_move(uint32_t part, int32_t x, int32_t y);
 void scene_floor(const uint16_t colours[16], const uint8_t *dots);	/* scene_start's, but the picture is the sky and under it a floor of
 				 * 320 by 224 dots of 4 bits, */
 void scene_look(uint32_t down);		/* and how far down it we look, 0 to 224 */
+/* A panel over that back colour, to write on (letters.c), and a dot of it. The inks: the first of each one's three colours. */
+enum board_ink { INK_NONE = 0, INK_TITLE = 2, INK_TEXT = 5, INK_DIM = 8 };
+void scene_board(uint16_t back, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
+void board_dot(uint32_t x, uint32_t y, uint32_t colour);
 void scene_dim(int dim);		/* the background darker, for what is over it */
 void put_bytes(uint32_t x, uint32_t y, enum text_style style, const uint8_t *s, uint32_t n);
 void put_hex(uint32_t x, uint32_t y, enum text_style style, uint32_t value, uint32_t digits);
 void put_dec(uint32_t x, uint32_t y, enum text_style style, uint32_t value, uint32_t digits, char fill);
 void put_time(uint32_t x, uint32_t y, enum text_style style, uint32_t frames);	/* minutes, seconds and frames of 1/75 */
 void put_bar(uint32_t x, uint32_t y, enum text_style style, uint32_t value, uint32_t cells);	/* value of 256 */
+
+/* ---- letters.c -------------------------------------------------------------------------------------------------- */
+
+enum letters_size { LETTERS_SMALL, LETTERS_LARGE };
+/* In dots, on scene_board's. With INK_NONE nothing is drawn: to know where it would end. */
+uint32_t letters_put(enum letters_size size, uint32_t x, uint32_t y, uint32_t ink, const char *s, uint32_t n);	/* the x behind it */
+uint32_t letters_lines(enum letters_size size, uint32_t x, uint32_t y, uint32_t width, uint32_t ink, const char *s);	/* in lines that end
+				 * between words: the y behind it */
 
 /* ---- cubes.c ---------------------------------------------------------------------------------------------------- */
 

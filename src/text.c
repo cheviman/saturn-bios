@@ -278,6 +278,36 @@ void scene_floor(const uint16_t colours[16], const uint8_t *dots)
 	scene_on(0x1600);	/* a bitmap of 512 by 512 */
 }
 
+void scene_board(uint16_t back, uint32_t x, uint32_t y, uint32_t width, uint32_t height)
+{
+	static const uint8_t round[8] = { 5, 3, 2, 1, 1, 0, 0, 0 };	/* what each row leaves out at a corner */
+	static const uint8_t inks[][3] = { { 31, 25, 9 }, { 30, 30, 31 }, { 17, 20, 27 } };	/* enum board_ink's */
+	static const uint8_t panel[3] = { 2, 3, 9 };
+
+	text_start(back);
+	TVMD = 0;
+	for(uint32_t i = 0; i < BITMAP_WIDTH * 256; i += 4) REG32(BITMAP + i) = 0;
+	REG16(BITMAP_CRAM + 2) = RGB(panel[0], panel[1], panel[2]);
+	for(uint32_t i = 0; i < sizeof inks / sizeof inks[0]; i++)
+		for(uint32_t part = 1; part < 4; part++)
+		{
+			uint32_t c[3];
+			for(uint32_t j = 0; j < 3; j++) c[j] = (panel[j] * (3 - part) + inks[i][j] * part) / 3;
+			REG16(BITMAP_CRAM + (2 + i * 3 + part - 1) * 2) = RGB(c[0], c[1], c[2]);
+		}
+	for(uint32_t row = 0; row < height; row++)
+	{
+		const uint32_t edge = row < height - 1 - row ? row : height - 1 - row, out = edge < 8 ? round[edge] : 0;
+		for(uint32_t i = out; i < width - out; i++) board_dot(x + i, y + row, 1);
+	}
+	scene_on(0x1200);
+}
+
+void board_dot(uint32_t x, uint32_t y, uint32_t colour)
+{
+	if(x < BITMAP_WIDTH && y < 256) REG8(BITMAP + y * BITMAP_WIDTH + x) = (uint8_t)colour;
+}
+
 void scene_look(uint32_t down)
 {
 	SCYIN1 = (uint16_t)down;

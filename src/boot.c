@@ -3,9 +3,9 @@
  * Description: The start: it sets both SH-2s up, shows the menu, reads the IP.BIN and the root's first file off the disc and
  *              starts the IP.BIN's program, which starts the file. The services a program calls are in services.c, the
  *              drive in cdblock.c and the backup library in backup.c. What is missing is in docs/plan.md.
- * Version:     0.6.0
+ * Version:     0.7.0
  * Created:     26-12-2026 (saturn-chevoz's firmware/bootrom, cheviman/saturn-chevoz#335)
- * Modified:    29-12-2026 (0.6.0: the services and the CD block in files of their own;
+ * Modified:    30-12-2026 (0.7.0: the failures' screen says what to do; 0.6.0: the services and the CD block in files of their own;
  *              0.5.0: the menu, with START held at power on or after a disc that doesn't start; the reason on the screen too;
  *              0.4.0: the state a program finds is the console's, or docs/first-state.md says why not;
  *              0.3.0: the start through the IP.BIN's program; the IP.BIN's size and the volume checked; ICR's VECMD set)
@@ -81,34 +81,83 @@ const char *fail_line(uint32_t why)
 	return why < sizeof lines / sizeof lines[0] ? lines[why] : "";
 }
 
-/* The reason on the screen, in lines that end between words, above the middle of the screen: its colour tells it from afar. */
+#define MADE_WRONG	"CLEAN IT AND TRY AGAIN. IF YOU BURNED IT, BURN IT AGAIN."
+
+/* What happened and what to do, for who plays; fail_line's words, for who made the disc, go under them. */
+static const struct
+{
+	const char *what, *then;
+} told[] =
+{
+	{ "", "" },
+	{ "THE DISC CAN'T BE READ", "SEE THAT IT IS IN WITH ITS LABEL UP, AND THE LID CLOSED. IF IT IS DIRTY, CLEAN IT." },
+	{ "THE DRIVE STOPPED READING THE DISC", "TURN THE CONSOLE OFF AND ON. IF IT HAPPENS AGAIN, THE DISC IS INCOMPLETE OR DAMAGED." },
+	{ "THIS IS NOT A SATURN DISC", "PUT A SATURN GAME IN. IF YOU BURNED THIS ONE, IT CAME OUT WRONG: BURN IT AGAIN." },
+	{ "THERE IS NO GAME TO START ON THE DISC", MADE_WRONG },
+	{ "THE GAME DOESN'T FIT WHERE THE DISC SAYS IT GOES", MADE_WRONG },
+	{ "THE GAME STOPPED WITH AN ERROR", "TURN THE CONSOLE OFF AND ON. IF IT HAPPENS AGAIN, SEND US A PHOTO OF THIS SCREEN:" },
+	{ "THE GAME ASKED FOR SOMETHING THIS BIOS DOESN'T HAVE YET", "SEND US A PHOTO OF THIS SCREEN AND THE GAME'S NAME:" },
+	{ "THE START OF THE DISC IS DAMAGED", MADE_WRONG },
+	{ "THE DISC'S FILES CAN'T BE FOUND", MADE_WRONG },
+};
+
+static const uint16_t fail_colours[] = { 0, 0x801F, 0xFC1F, 0x83FF, 0xFFE0, 0xFFFF, 0xFC00, 0x83E0, 0x81FF, 0xC210 };	/* red, magenta, yellow, cyan, white, blue, green, orange, grey */
+
+/* In dots. */
+#define FAIL_WIDTH	272
+#define FAIL_EDGE	12
+#define FAIL_LINES	224
+#define FAIL_LINE	14		/* letters.py's line() of each size */
+#define FAIL_LARGE_LINE	22
+
+/* What the screen says, from that place on: the row behind it. The number is the same in every language, for a report from who
+ * writes another. */
+static uint32_t fail_write(uint32_t why, int with_menu, uint32_t x, uint32_t y, int drawn)
+{
+	const uint32_t title = drawn ? INK_TITLE : INK_NONE, ink = drawn ? INK_TEXT : INK_NONE, dim = drawn ? INK_DIM : INK_NONE;
+	char number[9];
+
+	y = letters_lines(LETTERS_LARGE, x, y, FAIL_WIDTH, title, text_of(told[why].what)) + 6;
+	y = letters_lines(LETTERS_SMALL, x, y, FAIL_WIDTH, ink, text_of(told[why].then));
+	if(!with_menu) y = letters_lines(LETTERS_SMALL, x, y, FAIL_WIDTH, title, "GITHUB.COM/CHEVIMAN/SATURN-BIOS");
+	y += 9;
+	number[0] = (char)('0' + why);
+	number[1] = 0;
+	letters_put(LETTERS_SMALL, letters_put(LETTERS_SMALL, x, y, dim, BIOS_SIGNATURE " - ", ~0u), y, dim, number, ~0u);
+	y = letters_lines(LETTERS_SMALL, x, y + FAIL_LINE, FAIL_WIDTH, dim, text_of(fail_line(why)));
+	if(why == FAIL_SERVICE)
+	{
+		for(uint32_t i = 0; i < 8; i++) number[i] = "0123456789ABCDEF"[REG32(FAIL_DETAIL) >> (28 - i * 4) & 15];
+		number[8] = 0;
+		y = letters_lines(LETTERS_SMALL, x, y, FAIL_WIDTH, dim, number);
+	}
+	if(with_menu)
+	{
+		/* The button in the titles' amber and what it does in white, as at the start (rain.c). */
+		const char *s = text_of("START: MENU");
+		uint32_t n = 0;
+		while(s[n] && s[n] != ':') n++;
+		y += 9;
+		letters_put(LETTERS_LARGE, letters_put(LETTERS_LARGE, x, y, title, s, n), y, ink, s[n] ? s + n + 1 : "", ~0u);
+		y += FAIL_LARGE_LINE;
+	}
+	return y;
+}
+
+/* A panel as high as what it says, over the back screen's colour, which tells the reason from afar. */
 static void fail_show(uint32_t why, int with_menu)
 {
-	const uint32_t left = 3, width = TEXT_COLUMNS - 2 * left;
-	const char *s = text_of(fail_line(why));
-	uint32_t y = 5;
+	/* A program may have changed the clock, and the display's width goes with it (ST-169-R1 p.13). */
+	const uint32_t wide = REG32(SVC_CLOCK_MODE) & 1;
+	const uint32_t high = fail_write(why, with_menu, 0, 0, 0) + 26, x = ((wide ? 352 : 320) - FAIL_WIDTH) / 2, y = (FAIL_LINES - high) / 2;
 
-	put(left, 3, TEXT_TITLE, BIOS_SIGNATURE);
-	while(*s)
-	{
-		uint32_t n = 0, end = 0;
-		while(s[n] && n <= width)
-		{
-			n++;
-			if(!s[n] || s[n] == ' ') end = n <= width ? n : end;
-		}
-		put_name(left, y++, TEXT, s, end);
-		s += end;
-		while(*s == ' ') s++;
-	}
-	if(why == FAIL_SERVICE) put_hex(left, y++, TEXT, REG32(FAIL_DETAIL), 8);
-	if(with_menu) put(left, y + 1, TEXT_LIT, " START: MENU ");
-	text_show();
+	scene_board(fail_colours[why], x - FAIL_EDGE, y, FAIL_WIDTH + 2 * FAIL_EDGE, high);
+	fail_write(why, with_menu, x, y + 12, 1);
+	TVMD = (uint16_t)(TVMD_DISP | wide);
 }
 
 void fail(uint32_t why)
 {
-	static const uint16_t colours[] = { 0, 0x801F, 0xFC1F, 0x83FF, 0xFFE0, 0xFFFF, 0xFC00, 0x83E0, 0x81FF, 0xC210 };
 	/* The program hasn't started: this is the ROM's own reading of a disc. */
 	const int of_disc = why != FAIL_EXCEPTION && why != FAIL_SERVICE;
 
@@ -120,9 +169,6 @@ void fail(uint32_t why)
 	}
 	REG32(FAIL_WORD) = BIOS_FAILED | why;
 	settings_load();
-	text_start(colours[why]);
-	/* A program may have changed the clock, and the display's width goes with it (ST-169-R1 p.13). */
-	TVMD = (uint16_t)(TVMD_DISP | (REG32(SVC_CLOCK_MODE) & 1));
 	fail_show(why, of_disc);
 	/* The SCI as a sender: asynchronous, 8N1, P-phi/4 (SH7604 hardware manual, section 13). */
 	SCR = 0;
