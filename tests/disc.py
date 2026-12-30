@@ -130,6 +130,15 @@ def disc(folder, name, ip, file, volume=True, before=True, at=None, size=None):
 	return cue
 
 
+def headless_rom(tools):
+	"""The ROM with no menu that build.py writes beside the one under test."""
+	rom = Path(tools.rom)
+	rom = rom.with_name(rom.stem + "-headless.bin")
+	if not rom.is_file():
+		raise FileNotFoundError(f"{rom}: build.py writes it beside the other")
+	return rom
+
+
 def boot(tools, cue, last, extra=(), frames=FRAMES, rom=None):
 	"""The run's SCI text and log: to the SCI's line `last`, or `frames` frames; `extra`: more options; `rom`: another
 	than the tools'."""

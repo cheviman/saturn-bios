@@ -151,6 +151,13 @@ static void fail_show(uint32_t why, int with_menu)
 	const uint32_t wide = REG32(SVC_CLOCK_MODE) & 1;
 	const uint32_t high = fail_write(why, with_menu, 0, 0, 0) + 26, x = ((wide ? 352 : 320) - FAIL_WIDTH) / 2, y = (FAIL_LINES - high) / 2;
 
+	if(HEADLESS)
+	{
+		picture_start();
+		REG16(VDP2_VRAM) = fail_colours[why];
+		TVMD = (uint16_t)(TVMD_DISP | wide);
+		return;
+	}
 	scene_board(fail_colours[why], x - FAIL_EDGE, y, FAIL_WIDTH + 2 * FAIL_EDGE, high);
 	fail_write(why, with_menu, x, y + 12, 1);
 	TVMD = (uint16_t)(TVMD_DISP | wide);
@@ -189,7 +196,7 @@ void fail(uint32_t why)
 		}
 	}
 	sci_puts("\n");
-	while(!of_disc || !menu_asked()) { }
+	while(HEADLESS || !of_disc || !menu_asked()) { }
 	restart(1);
 }
 

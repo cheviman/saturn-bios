@@ -271,6 +271,11 @@ const uint32_t *disc_toc(void);		/* cd_toc's, once drive_now said DRIVE_READY */
  * `stay`, they are the menu; with MENU_MUSIC it opens on the music. It comes back with what is to be started. */
 #define MENU_MUSIC	2
 enum go { GO_MENU, GO_MUSIC, GO_DISC, GO_CART };
+/* 1 in the ROM for automated tests (build.py): the disc starts with no animation and no menu, whatever SETTINGS says, and a
+ * failure is the back screen's colour alone, with its words on the serial port. */
+#ifndef HEADLESS
+#define HEADLESS	0
+#endif
 enum go menu(uint32_t stay);
 
 /* ---- rain.c ----------------------------------------------------------------------------------------------------- */

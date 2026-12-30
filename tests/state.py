@@ -96,9 +96,9 @@ def cases(tools):
 	"""(name, function that returns [(ok, what)])."""
 	prepare(tools)
 
-	def state():
+	def state(rom=None, tag="run"):
 		console = dict(row.split(" ", 1) for row in CONSOLE.read_text(encoding="ascii").splitlines() if row[:1] != "#")
-		ours = read(tools, tools.rom, "run")
+		ours = read(tools, rom or tools.rom, tag)
 		if isinstance(ours, str):
 			return [(False, ours)]
 		out = [(n not in {d[0] for d in differing(ours, console)}, f"{n}: {ours.get(n, '-')}, not {console[n]}") for n in console]
@@ -120,7 +120,7 @@ def cases(tools):
 				return [(False, answer)]
 		return [(plain[n] == walked.get(n) or any(fnmatch.fnmatch(n, a) for a in LATER), f"{n}: {walked.get(n)}, not {plain[n]}") for n in plain]
 
-	return [("state", state), ("state-menu", through_the_menu)]
+	return [("state", state), ("headless-state", lambda: state(disc.headless_rom(tools), "headless")), ("state-menu", through_the_menu)]
 
 
 def main():

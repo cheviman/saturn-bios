@@ -11,7 +11,8 @@ data in it, and it goes where that one goes.
 [Download](https://github.com/cheviman/saturn-bios/releases) · [Try it in an emulator](#try-it-in-an-emulator) ·
 [What starts on it](#what-starts-on-it) · [Build it](#build-it) · [Report a problem](https://github.com/cheviman/saturn-bios/issues)
 
-> **It hasn't run on a real Saturn yet.** Everything here was seen in emulators: chevoz, Ymir, Mednafen and Yabause. If you change
+> **It hasn't been tried on a real Saturn: we don't have the hardware to write it to a chip.** Everything here was seen in emulators:
+> chevoz, Ymir, Mednafen and Yabause. If you change
 > BIOS chips and want to be the first, [read this](#on-a-console) and tell us what you see.
 
 ## What it has
@@ -147,6 +148,10 @@ Download `saturn-bios.bin` and give it to the emulator as its BIOS:
 | Mednafen | `mednafen -force_module ss -ss.bios_sanity 0 -ss.bios_jp <the file> -ss.bios_na_eu <the file> <disc.cue>` |
 | Yabause | choose the file as the BIOS in its settings |
 
+There is a second ROM, `saturn-bios-headless.bin`, for automated tests and for who writes an emulator: no animation and no menu. It starts the
+disc that is in, whatever SETTINGS says, and a failure is a plain colour on the screen and a line on the serial port. A program finds the same
+state on both.
+
 It has been tried on chevoz (the one in Janus 0.1.0), Ymir 0.4.4-dev, Mednafen 1.32.1 and Yabause 0.9.15. On Yabause the start, the menu
 and a disc of ours were tried, and not yet the music, the saves and the settings. It didn't find Daytona USA's disc, with this ROM or with
 the console's own.
@@ -159,14 +164,16 @@ the console's own.
 | Daytona USA (Japanese) | it gets to a race on Mednafen, and starts there on a Japanese, an American and a European console |
 | Discs made with [Janus](https://github.com/cheviman/saturn-fullset) | ports being made with it, Diablo, OutRunners, Sonic 2 and Sonic Rush among them. With `IP_CODE OWN` (in its repository, after 0.1.0) a disc carries none of Sega's start-up code, and starts here all the same |
 
-It is one commercial game, so there is a lot left to find. Daytona's saves, its music and a whole race weren't checked. One of
+[The compatibility list](docs/compatibility.md) has each game by emulator, and how far it gets. It is one commercial game, so there is a lot left to
+find. Daytona's saves, its music and a whole race weren't checked. One of
 the ports goes black after its title on Ymir, and does so there with the console's own BIOS too. If a game doesn't start,
 [open an issue](https://github.com/cheviman/saturn-bios/issues) with its name, its area and what the screen says.
 
 ## On a console
 
-The file is exactly what a 512 KB boot ROM holds: it needs nothing from an emulator. **Nobody has run it on a Saturn yet**, so be
-ready to put the original chip back. The console's BIOS is in a chip that can't be written again: trying this one means changing the
+**We don't have the hardware to write it to a chip, and we haven't tried it on a Saturn.** Nobody has that we know of. The file is exactly
+what a 512 KB boot ROM holds, and it needs nothing from an emulator, but on a console everything is still to be seen: if you try it, it is at
+your own risk, so be ready to put the original chip back. The console's BIOS is in a chip that can't be written again: trying this one means changing the
 chip, with a socket better than without.
 
 What we'd like to know, in this order: whether there is a picture, whether the menu moves, whether a disc starts, and whether a save
@@ -178,7 +185,7 @@ Python 3 and the SH-2 toolchain of [Janus](https://github.com/cheviman/saturn-fu
 
     python build.py --toolchain <Janus's folder>
 
-or with `SATURN_TOOLCHAIN` naming the folder. It writes `build/saturn-bios.bin`. The pictures are drawn by the build itself, so there
+or with `SATURN_TOOLCHAIN` naming the folder. It writes `build/saturn-bios.bin` and `build/saturn-bios-headless.bin`. The pictures are drawn by the build itself, so there
 is nothing else to get.
 
 ### Test it
@@ -212,7 +219,10 @@ console's BIOS from the outside. Nobody who writes here opens a console BIOS: [t
 
 **Can I use it in place of a BIOS I don't have?** Yes, that is one of the reasons it exists.
 
-**Will all my games start?** We don't know yet. See [what starts on it](#what-starts-on-it).
+**Will all my games start?** We don't know yet. See [the compatibility list](docs/compatibility.md). If a game goes wrong with this ROM and not with
+the console's own BIOS, [that is what we want to hear about](https://github.com/cheviman/saturn-bios/issues).
+
+**Does it work on a real Saturn?** We don't know: [we don't have the hardware to write it, and haven't tried it](#on-a-console).
 
 ## Where it comes from
 

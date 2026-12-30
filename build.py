@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Name:         build.py
-Description:  Builds saturn-bios: build/saturn-bios.bin, the 512 KB of the console's boot ROM, and its .elf and .map.
+Description:  Builds saturn-bios: build/saturn-bios.bin, the 512 KB of the console's boot ROM, and its .elf and .map; and
+              build/saturn-bios-headless.bin, the same with no animation and no menu, for automated tests (rom.h's HEADLESS).
 Version:      0.1.0
 Created:      29-12-2026
 Modified:     30-12-2026
@@ -39,10 +40,10 @@ def tool(toolchain, name):
 	return str(path.with_suffix(".exe") if os.name == "nt" else path)
 
 
-def build(toolchain, out, flags=()):
+def build(toolchain, out, flags=(), name="saturn-bios"):
 	out.mkdir(parents=True, exist_ok=True)
 	src = HERE / "src"
-	elf, raw, rom = out / "saturn-bios.elf", out / "saturn-bios.raw", out / "saturn-bios.bin"
+	elf, raw, rom = out / f"{name}.elf", out / f"{name}.raw", out / f"{name}.bin"
 	rom.unlink(missing_ok=True)	# a build that fails leaves no older ROM to be tested
 	art.build(out)
 	pads.build(out)
@@ -51,7 +52,7 @@ def build(toolchain, out, flags=()):
 	texts.build(out)
 	letters.build(out)
 	subprocess.run([tool(toolchain, "sh2eb-elf-gcc"), *FLAGS, *flags, f"-Wa,-I{out}", "-T", str(src / "bios.ld"), str(src / "start.S"),
-		*(str(src / f"{name}.c") for name in SOURCES), "-lgcc", f"-Wl,-Map={out / 'saturn-bios.map'}", "-o", str(elf)],
+		*(str(src / f"{source}.c") for source in SOURCES), "-lgcc", f"-Wl,-Map={out / (name + '.map')}", "-o", str(elf)],
 		check=True)
 	subprocess.run([tool(toolchain, "sh2eb-elf-objcopy"), "-O", "binary", str(elf), str(raw)], check=True)
 	code = raw.read_bytes()
@@ -71,6 +72,7 @@ def main():
 	if not args.toolchain or not Path(tool(args.toolchain, "sh2eb-elf-gcc")).is_file():
 		parser.error("no sh2eb-elf-gcc: give --toolchain or set SATURN_TOOLCHAIN (README.md)")
 	rom = build(args.toolchain, args.out)
+	build(args.toolchain, args.out, ["-DHEADLESS=1"], "saturn-bios-headless")
 	if args.test:
 		return subprocess.run([sys.executable, str(HERE / "tests" / "run.py"), "--toolchain", args.toolchain, "--rom",
 			str(rom), "--only", args.only]).returncode

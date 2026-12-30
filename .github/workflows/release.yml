@@ -1,4 +1,4 @@
-# A tag v<version> makes its release, with the ROM: built here from the tag's source with Janus's toolchain, and published only
+# A tag v<version> makes its release, with its two ROMs: built here from the tag's source with Janus's toolchain, and published only
 # if it is, byte for byte, the one that was tested, whose SHA-1 is in docs/releases/<version>.md. That file is the release's text.
 name: release
 
@@ -36,13 +36,15 @@ jobs:
 
       - name: It is the one that was tested
         run: |
-          test "$(stat -c %s build/saturn-bios.bin)" = 524288
-          sum=$(sha1sum build/saturn-bios.bin | cut -c1-40)
-          grep -q "$sum" "docs/releases/${GITHUB_REF_NAME#v}.md" || { echo "::error::built $sum, which isn't in the release's text"; exit 1; }
+          for rom in saturn-bios.bin saturn-bios-headless.bin; do
+            test "$(stat -c %s "build/$rom")" = 524288
+            sum=$(sha1sum "build/$rom" | cut -c1-40)
+            grep -q "^\`$rom\`.*$sum" "docs/releases/${GITHUB_REF_NAME#v}.md" || { echo "::error::built $rom $sum, which isn't in the release's text"; exit 1; }
+          done
 
       - name: The release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" build/saturn-bios.bin --verify-tag \
+          gh release create "$GITHUB_REF_NAME" build/saturn-bios.bin build/saturn-bios-headless.bin --verify-tag \
             --title "saturn-bios ${GITHUB_REF_NAME#v}" --notes-file "docs/releases/${GITHUB_REF_NAME#v}.md"

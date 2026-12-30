@@ -50,7 +50,7 @@ jobs:
       - name: The ROM
         run: |
           python build.py
-          python -c "import hashlib; print(hashlib.sha1(open('build/saturn-bios.bin','rb').read()).hexdigest())" | tr -d '\r' | tee "rom-$RUNNER_OS.txt"
+          python -c "import hashlib; print(*(hashlib.sha1(open(f'build/saturn-bios{r}.bin','rb').read()).hexdigest() for r in ('','-headless')))" | tr -d '\r' | tee "rom-$RUNNER_OS.txt"
 
       - uses: actions/upload-artifact@v4
         with:

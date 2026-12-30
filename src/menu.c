@@ -301,6 +301,11 @@ enum go menu(uint32_t stay)
 	int waiting = 0;		/* chosen before the drive had the disc: it goes by itself once it has */
 
 	for(uint32_t i = 0; i < WORK_BYTES / 4; i++) ((uint32_t *)W)[i] = 0;
+	if(HEADLESS)
+	{
+		go = GO_DISC;
+		goto leave;
+	}
 	if(!stay && rains())
 	{
 		int asked = 0;

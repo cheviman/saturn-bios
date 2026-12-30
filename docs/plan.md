@@ -2,7 +2,7 @@
 
 What is pending is in the [issues](https://github.com/cheviman/saturn-bios/issues): the specification of what the console's BIOS does
 for a program (#1), the ROM (#2), the SDK's own IP.BIN (#3), what commercial games use (#4) and the SAROO's firmware (#5). This is the
-order, and what each step still lacks.
+order, and what each step still lacks. The ROM's own issue (#2) is done: a console is what it hasn't been measured on.
 
 ## Done
 
@@ -16,6 +16,8 @@ order, and what each step still lacks.
 | 5b | **DISC and CONTROLLERS**. The Saturn pad and the 3D Control Pad are drawn, the other nine kinds are in words | `menu-*` |
 | 6 | **MUSIC**. The disc is as Sebas asked: the Dreamcast player's, in blue | `music-*`; played on Ymir and Mednafen too |
 | | **What to do when a disc doesn't start** (#6): nine screens in the titles' letters, in the six languages | `failure-1` to `failure-9`, dot by dot, each brought up by a disc with that wrong with it |
+| | **It builds on Linux, Windows and macOS, the same ROM byte for byte, and its tests pass on the three** (#2) | the `tests` workflow, on every change; on Windows they are run by hand |
+| | **A ROM with no menu**, for automated tests: the disc starts by itself, and a failure is a colour and a line on the serial port | `headless-*`: a program finds the same state on both |
 | | **Discs with none of Sega's pieces** (#3): the SDK's `IP_CODE OWN` makes them, and they start here | saturn-fullset's `docs/decisions.md`: 59 samples run on this ROM, and the console's BIOS refuses them |
 | | **The six languages** ([`assets/texts.py`](../assets/texts.py)) | `texts`, `languages`. //? Left: someone who speaks German, French, Italian and Japanese to read them |
 

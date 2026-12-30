@@ -103,8 +103,8 @@ def cases(tools):
 	# The same one read to 06003000H, over the rest of the IP.BIN, as Daytona USA's is: mov.l @(4,pc),r0; jmp @r0; nop; nop.
 	over_ip = (b"\xD0\x01\x40\x2B\x00\x09\x00\x09" + struct.pack(">I", disc.PROGRAM_AT)).ljust(disc.PROGRAM_AT - OVER_IP_AT, b"\0") + file
 
-	def runs(name, ip, file=file):
-		text, log = disc.boot(tools, disc.disc(tools.work / name, name, ip, file), "DONE")
+	def runs(name, ip, file=file, rom=None):
+		text, log = disc.boot(tools, disc.disc(tools.work / name, name, ip, file), "DONE", rom=rom)
 		out = [(f"ok {check}\n" in text, check) for check in CHECKS]
 		ended = text.endswith("DONE\n") and "FAIL" not in text
 		return out + [(ended, "the program ran to its end" + ("" if ended else f"\n{text}\n{log[-1500:]}"))]
@@ -114,13 +114,28 @@ def cases(tools):
 		text, _ = disc.boot(tools, disc.disc(tools.work / name, name, ip, file, volume, **how), line, frames=frames)
 		return [(text == line + "\n", f"stops: {why}" + ("" if text == line + "\n" else f", not {text!r}"))]
 
+	def headless(why):
+		"""The ROM with no menu: the failure's words on the serial port, and nothing on the screen but its colour."""
+		folder = tools.work / f"headless-{why}"
+		cue = disc.disc(folder, "wrong", **{"ip": tools.ip(), "file": b"\0" * 64, **wrong_discs()[why]})
+		shutil.rmtree(folder / "dump", ignore_errors=True)
+		words = f"saturn-bios: {FAILURES[why][1]}" + (": 06000238" if why == 7 else "")
+		text, _ = disc.boot(tools, cue, "no line ends it", ["--dump", str(folder / "dump")], frames=FRAMES_TO.get(why, 600), rom=disc.headless_rom(tools))
+		vram, registers = ((folder / "dump" / name).read_bytes() for name in ("vdp2-vram.bin", "vdp2-regs.bin"))
+		colour = int.from_bytes(vram[:2], "big")
+		return [(text == words + "\n", f"{why}, no menu: its words" + ("" if text == words + "\n" else f", not {text!r}")),
+			(colour == FAILURES[why][0], f"{why}, no menu: its colour, {colour:04X}"),
+			(registers[:2] == b"\x80\0" and registers[0x20:0x22] == b"\0\0" and not any(registers[0xF0:0xFE]), f"{why}, no menu: nothing over it")]
+
+	def wrong_discs():
+		return {1: dict(size=CUT), 2: dict(at=PAST), 3: dict(ip=tools.ip(ident=b"SEGA SEGAMEGACD ")), 4: dict(file=None), 5: dict(ip=tools.ip(start=0)),
+			6: dict(ip=tools.ip(code=False)), 7: dict(file=missing), 8: dict(ip=tools.ip(size=0x8001)), 9: dict(volume=False)}
+
 	def screens(why):
 		"""That failure's screen in the six languages: its colour, and everything it says, in order and whole."""
-		discs = {1: dict(size=CUT), 2: dict(at=PAST), 3: dict(ip=tools.ip(ident=b"SEGA SEGAMEGACD ")), 4: dict(file=None), 5: dict(ip=tools.ip(start=0)),
-			6: dict(ip=tools.ip(code=False)), 7: dict(file=missing), 8: dict(ip=tools.ip(size=0x8001)), 9: dict(volume=False)}
 		colour, detail, what, then = FAILURES[why]
 		folder = tools.work / f"screen-{why}"
-		cue = disc.disc(folder, "wrong", **{"ip": tools.ip(), "file": b"\0" * 64, **discs[why]})
+		cue = disc.disc(folder, "wrong", **{"ip": tools.ip(), "file": b"\0" * 64, **wrong_discs()[why]})
 		rows = {row[0]: row for _, row in texts.rows()}
 		version = re.search(r'BIOS_SIGNATURE\s+"([^"]+)"', (Path(__file__).resolve().parent.parent / "src" / "bios.h").read_text(encoding="ascii"))[1]
 
@@ -169,5 +184,7 @@ def cases(tools):
 		("no-ip-program", lambda: stops("no-ip-program", "a CPU exception with no handler", tools.ip(code=False))),
 		("cut-disc", lambda: stops("cut-disc", FAILURES[1][1], tools.ip(), size=CUT, frames=FRAMES_TO[1])),
 		("past-the-disc", lambda: stops("past-the-disc", FAILURES[2][1], tools.ip(), at=PAST)),
+		("headless-boot", lambda: runs("headless-boot", tools.ip(), rom=disc.headless_rom(tools))),
+		*((f"headless-{why}", lambda why=why: headless(why)) for why in FAILURES),
 		*((f"failure-{why}", lambda why=why: screens(why)) for why in FAILURES),
 	]
