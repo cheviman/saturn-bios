@@ -1,0 +1,48 @@
+# A tag v<version> makes its release, with the ROM: built here from the tag's source with Janus's toolchain, and published only
+# if it is, byte for byte, the one that was tested, whose SHA-1 is in docs/releases/<version>.md. That file is the release's text.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Janus's toolchain
+        env:
+          JANUS: https://github.com/cheviman/saturn-fullset/releases/download/v0.1.0/janus-0.1.0-windows-x64.zip
+          SUM: 2b1982cbd16d84ea8f746860a23c4865da630488489f33d060d821b3dc391e81
+        run: |
+          curl -sSfL -o janus.zip "$JANUS"
+          echo "$SUM *janus.zip" | sha256sum -c
+          7z x -y -bso0 -ojanus janus.zip
+
+      - name: The ROM
+        run: python build.py --toolchain "$(cygpath -m "$PWD/janus/janus-0.1.0-windows-x64")"
+
+      - name: It is the one that was tested
+        run: |
+          test "$(stat -c %s build/saturn-bios.bin)" = 524288
+          sum=$(sha1sum build/saturn-bios.bin | cut -c1-40)
+          grep -q "$sum" "docs/releases/${GITHUB_REF_NAME#v}.md" || { echo "::error::built $sum, which isn't in the release's text"; exit 1; }
+
+      - name: The release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/saturn-bios.bin --verify-tag \
+            --title "saturn-bios ${GITHUB_REF_NAME#v}" --notes-file "docs/releases/${GITHUB_REF_NAME#v}.md"
