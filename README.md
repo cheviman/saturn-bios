@@ -1,7 +1,171 @@
-# saturn-bios
+# saturn-bios: an open boot ROM for the Sega Saturn
 
-An original Sega Saturn boot ROM, written in a clean room from public specifications, for the console and for chevoz.
+The Saturn turns on, six cubes fall on the water, and your disc starts. Or you press START, and they are a menu: your saves,
+your controllers, a music player, your settings. It is 512 KB, the size of the console's own BIOS, with none of Sega's code or
+data in it, and it goes where that one goes.
 
-This repository holds the specification and the implementation of a boot ROM that replaces Sega's on the console and in the emulator. `spec/bios/` (#1) records what Sega's BIOS does for a Janus disc: the machine state at the jump to the program, every BIOS call Janus makes, and the boot steps a program can observe. `bios/` (#2) is the boot ROM itself, written from that specification, the hardware manuals and Janus alone, which boots a Janus disc and leaves it the state `spec/bios/` gives. The SDK (#3) grows an IP.BIN of its own, with none of libyaul's Sega pieces, for discs that boot on this BIOS, and the BIOS (#4) then grows to what commercial games use beyond Janus: the full function table, the backup library, multi-disc boot and the CD player. Our SAROO firmware starting our discs without the BIOS's IP.BIN check is #5. The work goes in that order, the specification first.
+![Six cubes fall on the water and become the menu](docs/img/start.gif)
 
-This is one of the projects of [saturn-fullset](https://github.com/cheviman/saturn-fullset), the project's home, where the work is planned and the SDK lives.
+[Download](https://github.com/cheviman/saturn-bios/releases) · [Try it in an emulator](#try-it-in-an-emulator) ·
+[What starts on it](#what-starts-on-it) · [Build it](#build-it) · [Report a problem](https://github.com/cheviman/saturn-bios/issues)
+
+> **It hasn't run on a real Saturn yet.** Everything here was seen in emulators: chevoz, Ymir, Mednafen and Yabause. If you change
+> BIOS chips and want to be the first, [read this](#on-a-console) and tell us what you see.
+
+## What it has
+
+| | |
+|---|---|
+| ![The menu, with the controllers' cube raised](docs/img/en/menu.png) | ![The controllers' screen: a Saturn pad with the buttons that are down lit](docs/img/en/controllers.png) |
+| **The menu.** Each cube is an option: it lights up, rises and comes to the screen. L and R throw them all up again. | **CONTROLLERS.** What is plugged in, in either port or on a multitap, with every button as you press it. |
+| ![The music player: a blue and white disc turning over the water](docs/img/en/music.png) | ![The save manager, with the console's saves listed](docs/img/en/saves.png) |
+| **MUSIC.** An audio CD, or a game's audio tracks. The disc lies down and turns while it plays. | **SAVES.** The console's memory and a cartridge's: copy, move, delete, format. It asks before anything is lost. |
+| ![The disc's header, its areas and its tracks](docs/img/en/disc.png) | ![The language, the clock and what to do at power on](docs/img/en/settings.png) |
+| **DISC.** What a disc says of itself: its header, its tracks, its files and its sectors, a byte at a time. | **SETTINGS.** The language, the clock, and what starts at power on: the cartridge, the disc or the menu. |
+
+- **Discs of every region start.** The ROM looks at no area: Japanese, American and European discs, on any console.
+- **Six languages**, the ones of the console's own BIOS.
+- **Programs find what they expect**: the services in work RAM, the backup library, and the registers as the console leaves them,
+  measured one by one ([what a program finds](docs/first-state.md)).
+- **When a disc doesn't start, it says why**, on the screen and on the serial port ([the reasons](#when-a-disc-doesnt-start)).
+- **A cartridge with a program of its own starts first**, unless SETTINGS says otherwise. Holding C at power on starts it anyway.
+  It was tried on an emulator, on RAM made to look like a cartridge, and not on a real one.
+
+### In your language
+
+| English | Deutsch | Français |
+|---|---|---|
+| ![English](docs/img/en/settings.png) | ![Deutsch](docs/img/de/settings.png) | ![Français](docs/img/fr/settings.png) |
+| **Español** | **Italiano** | **日本語** |
+| ![Español](docs/img/es/settings.png) | ![Italiano](docs/img/it/settings.png) | ![日本語](docs/img/ja/settings.png) |
+
+Every screen in every language is in [`docs/img`](docs/img). No one who speaks German, French, Italian or Japanese has read them
+yet: if you do, [tell us what sounds wrong](https://github.com/cheviman/saturn-bios/issues). The words are all in
+[`assets/texts.py`](assets/texts.py).
+
+## The buttons
+
+| Button | What it does |
+|---|---|
+| Left, right | choose a cube, a page or a track |
+| Up, down | move in a list |
+| A | enter |
+| B | back (in CONTROLLERS, held for a second and a half) |
+| START | at power on: the menu, in place of the disc |
+| L, R | in the menu, throw the cubes up; in MUSIC, ten seconds back or on |
+| C | on START's cube, the cartridge; in MUSIC, repeat |
+
+## Try it in an emulator
+
+Download `saturn-bios.bin` and give it to the emulator as its BIOS:
+
+| Emulator | How |
+|---|---|
+| [chevoz](https://github.com/cheviman/saturn-chevoz) | give it the file as the BIOS. In a [Janus](https://github.com/cheviman/saturn-fullset) project, `default = <the file>` under `[bios]` in `emulator.ini` |
+| Ymir | choose the file as the IPL ROM in its settings |
+| Mednafen | `mednafen -force_module ss -ss.bios_sanity 0 -ss.bios_jp <the file> -ss.bios_na_eu <the file> <disc.cue>` |
+| Yabause | choose the file as the BIOS in its settings |
+
+It has been tried on chevoz (the one in Janus 0.1.0), Ymir 0.4.4-dev, Mednafen 1.32.1 and Yabause 0.9.15. On Yabause the start, the menu
+and a disc were tried, and not yet the music, the saves and the settings.
+
+## What starts on it
+
+| Disc | What was seen, 29-12-2026 |
+|---|---|
+| Daytona USA (American) | it gets to a race on chevoz and Ymir, and to its demo on Mednafen |
+| Daytona USA (Japanese) | it gets to a race on Mednafen, and starts there on a Japanese, an American and a European console |
+| Discs made with [Janus](https://github.com/cheviman/saturn-fullset) | ports being made with it, Diablo, OutRunners, Sonic 2 and Sonic Rush among them |
+
+It is one commercial game, so there is a lot left to find. Daytona's saves, its music and a whole race weren't checked. One of
+the ports goes black after its title on Ymir, and does so there with the console's own BIOS too. If a game doesn't start,
+[open an issue](https://github.com/cheviman/saturn-bios/issues) with its name, its area and what the screen says.
+
+## On a console
+
+The file is exactly what a 512 KB boot ROM holds: it needs nothing from an emulator. **Nobody has run it on a Saturn yet**, so be
+ready to put the original chip back. The console's BIOS is in a chip that can't be written again: trying this one means changing the
+chip, with a socket better than without.
+
+What we'd like to know, in this order: whether there is a picture, whether the menu moves, whether a disc starts, and whether a save
+made in a game is there in SAVES. The file to use is `saturn-bios.bin`.
+
+## Build it
+
+Python 3 and the SH-2 toolchain of [Janus](https://github.com/cheviman/saturn-fullset/releases), unpacked anywhere:
+
+    python build.py --toolchain <Janus's folder>
+
+or with `SATURN_TOOLCHAIN` naming the folder. It writes `build/saturn-bios.bin`. The pictures are drawn by the build itself, so there
+is nothing else to get.
+
+### Test it
+
+    python build.py --toolchain <Janus's folder> --test
+    python tests/run.py --only "^boot"
+
+The tests make their own discs, run them on the `chevoz_headless` that comes with Janus, and read what the programs say and what is on
+the screen: 1,987 checks. No console BIOS is needed.
+
+| | |
+|---|---|
+| `tests/games.py` | runs a folder of your discs on this ROM and on a BIOS of yours, and writes a report with both pictures side by side |
+| `tests/state.py` | what the ROM leaves for a disc's first program, and with `--against <file>` how another ROM differs |
+| `tests/make_disc.py` | writes a disc that turns the screen green, to try the ROM by hand |
+| `tests/pictures.py` | takes this page's pictures again |
+
+### Where things are
+
+| Folder | What |
+|---|---|
+| `src/` | the ROM. `boot.c` starts the console and the disc, `services.c` has what programs call, `cdblock.c` the drive, `backup.c` the saves' library; `menu.c`, `disc.c`, `controllers.c`, `saves.c`, `music.c` and `settings.c` are what you see |
+| `assets/` | the programs that draw the pictures, work out the cubes' fall and hold the words in each language |
+| `tests/` | the checks |
+| `docs/` | [the plan](docs/plan.md), [what a program finds](docs/first-state.md) and [the clean room's rules](docs/cleanroom.md) |
+
+## When a disc doesn't start
+
+The whole screen takes a colour, with the reason written on it, and the serial port says it too. If it was the disc, START goes to
+the menu.
+
+| Colour | Why |
+|---|---|
+| red | no disc, or the CD block doesn't answer |
+| magenta | the CD block rejected a command |
+| yellow | the disc has no IP.BIN header |
+| orange | the IP.BIN says it is longer than its 16 sectors |
+| grey | sector 16 is not an ISO 9660 volume |
+| cyan | no first file in the root directory |
+| white | the first file doesn't fit at the IP.BIN's 1st read address |
+| blue | a CPU exception with nothing to handle it |
+| green | a service of the console's BIOS this ROM doesn't have; the screen gives its address |
+
+## Questions
+
+**Does it have any of Sega's code?** No. It is written from the hardware's manuals, and from what discs of our own measure on the
+console's BIOS from the outside. Nobody who writes here opens a console BIOS: [the rules](docs/cleanroom.md).
+
+**Can I use it in place of a BIOS I don't have?** Yes, that is one of the reasons it exists.
+
+**Will all my games start?** We don't know yet. See [what starts on it](#what-starts-on-it).
+
+## Where it comes from
+
+It began as the small boot ROM [chevoz](https://github.com/cheviman/saturn-chevoz) uses for its checks, and is one of the projects of
+[Janus](https://github.com/cheviman/saturn-fullset), an open SDK for the Saturn.
+
+The cubes' idea came from massie's
+[colliding cubes](https://massie0414.com/index.php/retro_game_production/segasaturn/19054/); the code and the pictures are this
+project's. The music player's disc is in two halves as the Dreamcast's was, in the Saturn's blue. The 3D Control Pad was measured on
+Evan Amos's photographs, which are in the public domain, and the small letters are libyaul's, by Israel Jacquez.
+
+## Supporting it
+
+It is free, and stays free. If you want to help bring the Saturn into the 21st century, there is
+[Patreon](https://www.patreon.com/ChevimanPorts): entirely optional, and nothing is locked behind it.
+
+## License
+
+GPL v2 or later, as the emulator it comes from. See [`LICENSE`](LICENSE). The small letters are under MIT
+([`LICENSES/libyaul-MIT.txt`](LICENSES/libyaul-MIT.txt)). Sega Saturn and the games named here belong to their owners; this project is not
+Sega's and has nothing to do with it.

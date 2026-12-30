@@ -1,0 +1,8 @@
+build/
+__pycache__/
+# A console BIOS never enters this repository, nor a disc.
+*.bin
+*.rom
+*.iso
+*.cue
+*.chd
