@@ -254,25 +254,96 @@ static void shades_put(uint32_t at, const struct cube *cube, uint32_t f, const i
 	}
 }
 
+static int32_t along(const int32_t *n, const int32_t *v)
+{
+	return (n[0] * v[0] >> 14) + (n[1] * v[1] >> 14) + (n[2] * v[2] >> 14);
+}
+
+/* Which of two cubes can hide a piece of the other: 1, `a` is behind; 2, `b` is; 0, neither. Seen from the eye in bits 0 and 1, and
+ * from the eye under the water, that sees the reflections, in bits 2 and 3.
+ *
+ * Between two cubes that don't touch there is a plane, and the one at the eye's side of it is never hidden by the other. The
+ * planes tried are the ones of their faces, and the one that leaves most room between them is taken. The distance alone doesn't
+ * tell: in the row all six are as far, and each one's side goes behind the next one towards the middle. */
+static uint32_t behind(const struct cube *a, const struct cube *b)
+{
+	const int32_t apart[3] = { b->x - a->x, b->y - a->y, b->z - a->z };
+	const int32_t *plane = a->side[0];
+	int32_t most = -(1 << 30), from = 0, to = 0;	/* where a ends and b begins, from a's middle on */
+	uint32_t out = 0;
+
+	for(uint32_t i = 0; i < 6; i++)
+	{
+		const struct cube *other = i < 3 ? b : a;
+		const int32_t *n = i < 3 ? a->side[i] : b->side[i - 3];
+		const int32_t d = along(n, apart), side = d < 0 ? -1 : 1;
+		int32_t reach = 0;
+		for(uint32_t k = 0; k < 3; k++)
+		{
+			const int32_t l = along(n, other->side[k]);
+			reach += (l < 0 ? -l : l) >> 3;
+		}
+		const int32_t room = d * side - reach - 2048;	/* half a side is 2048 */
+		if(room <= most) continue;
+		most = room;
+		plane = n;
+		from = side * (i < 3 ? 2048 : reach);
+		to = d - side * (i < 3 ? reach : 2048);
+	}
+	if(most < 0) from = to = (from + to) / 2;	/* they are one in the other by a little, as they hit */
+	for(uint32_t under = 0; under < 2; under++)
+	{
+		const int32_t eye[3] = { -a->x, (under ? -EYE : EYE) - a->y, -a->z };
+		const int32_t e = along(plane, eye);
+		const int32_t past_a = along(plane, apart) < 0 ? e < from : e > from, before_b = along(plane, apart) < 0 ? e > to : e < to;
+		if(past_a != before_b) out |= (past_a ? 1u : 2u) << under * 2;
+	}
+	return out;
+}
+
+/* The order to draw them in, what is behind first: `after[i]` has a bit for each one that goes before i. */
+static void order_put(uint8_t order[CUBES], const uint8_t after[CUBES], const struct cube *cubes)
+{
+	uint32_t left = (1 << CUBES) - 1;
+
+	for(uint32_t k = 0; k < CUBES; k++)
+	{
+		int32_t next = -1, free = 0;
+		for(int32_t i = 0; i < CUBES; i++)
+		{
+			if(!(left >> i & 1)) continue;
+			const int32_t now = !(after[i] & left);
+			/* The farthest of those with nothing left behind them; three can go round in a ring, and then the farthest of all. */
+			if(next < 0 || now > free || (now == free && cubes[i].z > cubes[next].z)) next = i, free = now;
+		}
+		order[k] = (uint8_t)next;
+		left &= ~(1u << next);
+	}
+}
+
 void cubes_draw(const struct cube *cubes)
 {
 	const uint32_t list = C->list, first = VDP1_VRAM + LIST_AT + list * LIST_BYTES + 2 * TABLE;
 	uint32_t at = first, shades = SHADES_AT + list * SHADES_BYTES;
 	int32_t corner[8][3];
 	struct point seen[8];
-	uint8_t order[CUBES];
+	uint8_t order[2][CUBES], after[2][CUBES] = { { 0 } };
 
-	/* The farthest one first. */
 	for(uint32_t i = 0; i < CUBES; i++)
-	{
-		uint32_t k = i;
-		for(; k && cubes[order[k - 1]].z < cubes[i].z; k--) order[k] = order[k - 1];
-		order[k] = (uint8_t)i;
-	}
+		for(uint32_t j = i + 1; j < CUBES; j++)
+		{
+			const uint32_t which = behind(&cubes[i], &cubes[j]);
+			for(uint32_t under = 0; under < 2; under++)
+			{
+				if(which >> under * 2 & 1) after[under][j] |= (uint8_t)(1 << i);
+				if(which >> under * 2 & 2) after[under][i] |= (uint8_t)(1 << j);
+			}
+		}
+	for(uint32_t under = 0; under < 2; under++) order_put(order[under], after[under], cubes);
 	for(uint32_t mirrored = 2; mirrored--; )	/* the reflections, and then the cubes over them */
 		for(uint32_t k = 0; k < CUBES; k++)
 		{
-			const uint32_t i = order[k];
+			const uint32_t i = order[mirrored][k];
 			const struct cube *cube = &cubes[i];
 			for(uint32_t v = 0; v < 8; v++)
 			{

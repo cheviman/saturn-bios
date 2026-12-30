@@ -106,7 +106,7 @@ is nothing else to get.
     python tests/run.py --only "^boot"
 
 The tests make their own discs, run them on the `chevoz_headless` that comes with Janus, and read what the programs say and what is on
-the screen: 1,987 checks. No console BIOS is needed.
+the screen: 2,001 checks. No console BIOS is needed.
 
 | | |
 |---|---|

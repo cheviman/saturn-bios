@@ -333,10 +333,29 @@ def cases(tools):
 			faces = [int.from_bytes(table[i * 32 + 6:i * 32 + 8], "big") & 0x7FFF for i in range(len(OPTIONS))]
 			return [OPTIONS[i] for i, face in enumerate(faces) if face != (19 << 10 | 11 << 5 | 8)]
 
+		def drawn(console, first):
+			"""The cubes in the order the VDP1 draws them, out of its list: a cube's faces have its colours' table (cubes.c)."""
+			at = int.from_bytes(console.memory(0x25C00002, 2), "big") * 8	# where the list that is shown begins
+			out, tables = [], console.memory(0x25C00000 + at, 0x0C00)
+			for k in range(0, len(tables), 32):
+				control, colour = (int.from_bytes(tables[k + n:k + n + 2], "big") for n in (0, 6))
+				if control & 0x8000:
+					return out
+				if control & 15 == first and (cube := colour - 0x2000 // 8 >> 2 if first == 2 else (colour & 0x7FF) >> 3) not in out:
+					out.append(cube)
+
+		def inwards(order, chosen):
+			"""Of the ones in the row, each is drawn after its neighbour farther from the middle, whose side it hides."""
+			place = [order.index(i) for i in range(len(OPTIONS))]
+			return all(place[a] < place[b] for a, b in ((0, 1), (1, 2), (5, 4), (4, 3)) if chosen not in (a, b))
+
 		with Console(tools) as console:
 			out = []
 			for option in OPTIONS + OPTIONS[:1]:
 				console.run(50)
+				for what, kind in (("cubes", 2), ("reflections", 4)):
+					order = drawn(console, kind)
+					out.append((inwards(order, OPTIONS.index(option)), f"{option}: the {what} from the sides to the middle: {order}"))
 				out.append((console.screen().title == option and lit(console) == [option], f"{option}: named, and the only one lit: {lit(console)}"))
 				console.press("right")
 			console.press("left", "left")
