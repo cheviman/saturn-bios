@@ -5,7 +5,7 @@
  *              art.py's picture, which the panels let through by the VDP2's colour calculation, and over it a controller of pads.py's.
  * Version:     0.1.0
  * Created:     29-12-2026
- * Modified:    29-12-2026
+ * Modified:    30-12-2026
  * Author:      Sebastian Toyos
  *
  * Source: the VDP2 User's Manual (ST-058-R2).
@@ -28,6 +28,7 @@
 #define SFCCMD		REG16(0x25F800EE)
 #define PRINA		REG16(0x25F800F8)
 #define CCRNA		REG16(0x25F80108)
+#define SCYIN1		REG16(0x25F80084)
 #define VDP2_REGS_BYTES	0x120
 
 #define VDP1_VRAM	0x25C00000
@@ -38,7 +39,7 @@
 #define VDP1_EWDR	REG16(0x25D00006)
 #define VDP1_EWLR	REG16(0x25D00008)
 #define VDP1_EWRR	REG16(0x25D0000A)
-#define VDP1_USED	0x8000		/* what cubes.c and music.c write */
+#define VDP1_USED	0x10800		/* what cubes.c and music.c write */
 
 /* VRAM: the back screen's colour in the first word; the characters, 32 bytes each, with an empty one, whose dots are
  * all code 0, before them; the map, a page of 64 by 64 cells of a word. */
@@ -63,13 +64,15 @@
 /* The picture: a bitmap of 512 by 256 dots of a byte in bank B0, its colours CRAM's 256 to 511. */
 #define BITMAP		(VDP2_VRAM + 0x40000)
 #define BITMAP_WIDTH	512
-#define BITMAP_BYTES	(BITMAP_WIDTH * 256)
+#define BITMAP_BYTES	(BITMAP_WIDTH * 448)	/* scene_floor's: the sky's 224 lines and the floor's */
 #define BITMAP_CRAM	(VDP2_CRAM + 256 * 2)
-#define CRAM_USED	(592 * 2)	/* cubes.c's reflections and music.c's too */
+#define CRAM_USED	(705 * 2)	/* cubes.c's reflections and music.c's too */
 #define ART_COLOURS	128
 #define ART_WIDTH	320
 #define ART_HEIGHT	224
 #define WAVE_ROOM	16
+#define SKY_LINES	224
+#define STAR_LINES	18		/* the picture's first ones, over the planet and its rings */
 
 /* pads.bin (pads.py has it told), and the controller that is up: its dots unpacked in work RAM, for what moves over them to be
  * drawn and taken off. */
@@ -210,6 +213,22 @@ void text_start(uint16_t back)
 	BGON = 1;
 }
 
+/* The picture is written: it and the characters over it are shown. `size`: CHCTLA, that says how large a bitmap it is. */
+static void scene_on(uint16_t size)
+{
+	CYCB0L = 0x55EE;	/* NBG1's dots, two reads for a byte each (table 3.3) */
+	CYCB0U = 0xEEEE;
+	CHCTLA = size;		/* NBG1: 256 colours */
+	BMPNA = 0x0100;		/* its colours from 256 on */
+	MPOFN = 0x0020;		/* and its dots from 40000H on, in units of 20000H */
+	PRINA = 0x0107;		/* behind the characters, and the cubes (cubes.c) */
+	SFCCMD = 3;		/* NBG0 is mixed where its colour's bit 15 is 1: the panels, not what is written on them */
+	CCRNA = 7;		/* 24 parts of the panel and 8 of what is behind it: more, and the planet hides the words */
+	CCCTL = 1;
+	BGON = 3;
+	TVMD = TVMD_DISP;
+}
+
 void scene_start(void)
 {
 	const uint8_t *dots = art + ART_COLOURS * 2;
@@ -235,17 +254,33 @@ void scene_start(void)
 			REG32(line + BITMAP_WIDTH - WAVE_ROOM + x) = dots[0] * 0x01010101u;
 		}
 	}
-	CYCB0L = 0x55EE;	/* NBG1's dots, two reads for a byte each (table 3.3) */
-	CYCB0U = 0xEEEE;
-	CHCTLA = 0x1200;	/* NBG1: 256 colours, a bitmap of 512 by 256 */
-	BMPNA = 0x0100;		/* its colours from 256 on */
-	MPOFN = 0x0020;		/* and its dots from 40000H on, in units of 20000H */
-	PRINA = 0x0107;		/* behind the characters, and the cubes (cubes.c) */
-	SFCCMD = 3;		/* NBG0 is mixed where its colour's bit 15 is 1: the panels, not what is written on them */
-	CCRNA = 7;		/* 24 parts of the panel and 8 of what is behind it: more, and the planet hides the words */
-	CCCTL = 1;
-	BGON = 3;
-	TVMD = TVMD_DISP;
+	scene_on(0x1200);	/* a bitmap of 512 by 256 */
+}
+
+void scene_floor(const uint16_t colours[16], const uint8_t *dots)
+{
+	const uint8_t *sky = art + ART_COLOURS * 2;
+
+	text_start(0);
+	TVMD = 0;
+	scene_dim(0);
+	for(uint32_t i = 0; i < 16; i++) REG16(BITMAP_CRAM + (ART_COLOURS + i) * 2) = colours[i];
+	for(uint32_t y = 0; y < SKY_LINES; y++)
+	{
+		/* The menu's sky, whose last line is over the horizon, and above it its first lines again and again, each time moved. */
+		const uint32_t from = y < SKY_LINES / 2 ? y % STAR_LINES : y - SKY_LINES / 2, move = y < SKY_LINES / 2 ? 20 + y / STAR_LINES * 92 : 0;
+		for(uint32_t x = 0; x < ART_WIDTH; x += 4) REG32(BITMAP + y * BITMAP_WIDTH + x) = *(const uint32_t *)(sky + from * ART_WIDTH + (x + move) % ART_WIDTH);
+	}
+	for(uint32_t y = 0; y < ART_HEIGHT; y++)
+		for(uint32_t x = 0; x < ART_WIDTH; x += 4, dots += 2)
+			REG32(BITMAP + (SKY_LINES + y) * BITMAP_WIDTH + x) = (ART_COLOURS * 0x01010101u) + ((uint32_t)(dots[0] >> 4) << 24 | (uint32_t)(dots[0] & 15) << 16 |
+				(uint32_t)(dots[1] >> 4) << 8 | (dots[1] & 15));
+	scene_on(0x1600);	/* a bitmap of 512 by 512 */
+}
+
+void scene_look(uint32_t down)
+{
+	SCYIN1 = (uint16_t)down;
 }
 
 void text_end(void)
@@ -383,6 +418,25 @@ void put_title(uint32_t x, uint32_t y, uint32_t which)
 	for(uint32_t i = 0; i < which; i++) cell += width[i] * 2u;
 	for(uint32_t row = 0; row < 2; row++)
 		for(uint32_t i = 0; i < width[which]; i++) put_cell(x + i, y + row, (enum text_style)STYLE_TITLE, cell++);
+}
+
+void put_large(uint32_t x, uint32_t y, uint32_t colours, const uint8_t *dots, uint32_t width, uint32_t at)
+{
+	/* A palette that no text has, from its letters' middle on lighter above and darker below. */
+	static const uint16_t light[2][3] = { { 31, 31, 31 }, { 31, 27, 12 } }, less[2][3] = { { 2, 1, 0 }, { 0, 2, 1 } };
+	const uint32_t palette = PALETTES + colours, cell = CELL_TITLES + at;
+
+	for(uint32_t i = 0; i < width * 2 * CELL_BYTES; i += 4) REG32(VDP2_VRAM + cell * CELL_BYTES + i) = *(const uint32_t *)(dots + i);
+	REG16(VDP2_CRAM + (palette * PALETTE + 3) * 2) = RGB(1, 1, 4);
+	for(uint32_t i = 0; i < 11; i++)
+	{
+		const uint32_t k = i < 8 ? i : 4, part = i < 8 ? 4 : i - 7;	/* the letter's, and then the steps to it from its edge */
+		uint32_t c[3];
+		for(uint32_t j = 0; j < 3; j++) c[j] = (light[colours][j] - less[colours][j] * k) * part / 4;
+		REG16(VDP2_CRAM + (palette * PALETTE + 4 + i) * 2) = RGB(c[0], c[1], c[2]);
+	}
+	for(uint32_t row = 0; row < 2; row++)
+		for(uint32_t i = 0; i < width; i++) put_cell(x + i, y + row, (enum text_style)palette, cell + row * width + i);
 }
 
 void put_glow(uint32_t frame)

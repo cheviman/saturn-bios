@@ -9,11 +9,14 @@ Modified:     29-12-2026
 Author:       Sebastian Toyos
 """
 
+import struct
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import disc
-from screen import COMES, OPTIONS, PICTURE_X, PICTURE_Y, Console, art, buttons, pads, scripted, together
+from screen import COMES, DISC_READ, OPTIONS, PICTURE_X, PICTURE_Y, Console, art, buttons, pads, scripted, together
+
+import rain as rain_art
 
 NAME = b"A NAME OF MORE THAN ONE LINE, TO SEE IT CUT WHERE IT SHOULD BE"
 FILES = 40
@@ -392,6 +395,77 @@ def cases(tools):
 				console.run(3)
 			return out
 
+	def rain():
+		"""The start with a disc in: what falls, what is on the floor at the end, read out of the VDP1's list, and what comes after."""
+		def sprites(console):
+			"""The cubes' faces in the list that is shown: (the option's colours, its letter or "", the middle of it on the screen)."""
+			at = int.from_bytes(console.memory(0x25C00002, 2), "big") * 8
+			out, tables = [], console.memory(0x25C00000 + at, 0x1400)
+			for k in range(0, len(tables), 32):
+				control, _, _, colours, picture, _, *corners = struct.unpack_from(">HHHHHH8h", tables, k)
+				if control & 0x8000:
+					return out
+				if control & 15 == 2:
+					letter = picture * 8 - 0x7800
+					out.append(((colours * 8 - 0x2000) // 32 % len(OPTIONS), rain_art.LETTERS[letter // 0x800] if letter >= 0 else "",
+						sum(corners[::2]) / 4, sum(corners[1::2]) / 4))
+
+		def named(faces):
+			"""What the letters say, row by row and from the left."""
+			letters = sorted((f for f in faces if f[1]), key=lambda f: f[3])
+			rows = [sorted(letters[:8], key=lambda f: f[2]), sorted(letters[8:], key=lambda f: f[2])]
+			return rows, " ".join("".join(f[1] for f in row) for row in rows)
+
+		cue, _ = make("menu-rain")
+		out, options, shown = [], set(), 0
+		with Console(tools, cue, start=False) as console:
+			for _ in range(100):		# the screen comes on
+				console.run(1)
+				if console.frames():
+					break
+			console.run(50)
+			before = console.frames()
+			for _ in range(10):
+				console.run(10)
+				faces = sprites(console)
+				options |= {f[0] for f in faces}
+				shown = max(shown, len(faces))
+				out += [(False, "a letter while they fall")] if any(f[1] for f in faces) else []
+			out.append((console.frames() - before == 100, f"falling: {console.frames() - before} frames shown of 100"))
+			out.append((len(options) == len(OPTIONS) and shown > 30, f"cubes of {len(options)} options fall, {shown} faces of them at once"))
+			for _ in range(DISC_READ // 10):
+				console.run(10)
+				rows, name = named(sprites(console))
+				if len(rows[1]) == 5:
+					break
+			before = console.frames()
+			console.run(80)
+			out.append((console.frames() - before == 80, f"on the floor: {console.frames() - before} frames shown of 80"))
+			rows, name = named(sprites(console))
+			out.append((name == "CHEVIMAN PORTS", f"on the floor they say {name}"))
+			out.append((all(a[0] != b[0] for row in rows for a, b in zip(row, row[1:])), "and no two together have the same colour"))
+			straight = max(max(f[3] for f in row) - min(f[3] for f in row) for row in rows)
+			out.append((straight <= 2, f"each row is straight, to {straight} dots"))
+			out.append((all(12 <= f[2] <= 308 and 12 <= f[3] <= 212 for row in rows for f in row), "and inside of what a TV shows"))
+			for _ in range(60):
+				console.run(20)
+				if console.memory(0x25E00000, 2) == b"\x83\xE0":
+					break
+			out.append((console.memory(0x25E00000, 2) == b"\x83\xE0", "and then the disc starts"))
+		for when, frames in (("while they fall", 90), ("over the floor", 1)):
+			with Console(tools, cue, start=False) as console:
+				console.run(frames)
+				for _ in range(0 if frames > 1 else DISC_READ // 10):
+					console.run(10)
+					if named(sprites(console))[1]:
+						break
+				console.press("start")
+				screen = console.until("PLAY THE DISC", 60, 10)
+				out.append((screen.title == "START" and "PLAY THE DISC" in screen.text, f"START {when}: the menu"))
+				console.run(200)
+				out.append((console.screen().title == "START", "and it stays there"))
+		return out
+
 	def fall():
 		"""The fall and the two tosses as they are in the ROM, before any drawing."""
 		with ThreadPoolExecutor(3) as pool:
@@ -419,6 +493,7 @@ def cases(tools):
 	return [
 		("menu-cubes", cubes),
 		("menu-fall", fall),
+		("menu-rain", rain),
 		("menu-disc", disc_pages),
 		("menu-files", many_files),
 		("menu-no-header", lambda: wrong("menu-no-header", ["NO IP.BIN HEADER: NOT A SATURN DISC", "VOLUME    VOLUME_OF_THE_TEST"], "PRODUCT",

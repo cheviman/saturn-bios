@@ -142,9 +142,9 @@ def sign(option):
 	return less(whole(circle(32, 32, 13.5), *teeth), circle(32, 32, 6))
 
 
-def face(option):
-	"""Two dots a byte, the left one in its upper half."""
-	inside, hollow, dots = sign(option), box(32, 32, 24, 24, 7), []
+def face(option, inside=None):
+	"""Two dots a byte, the left one in its upper half. `inside`: what is on it, instead of the option's sign (rain.py)."""
+	inside, hollow, dots = inside or sign(option), box(32, 32, 24, 24, 7), []
 	for y in range(FACE_SIZE):
 		for x in range(FACE_SIZE):
 			px, py = x + 0.5, y + 0.5
@@ -247,12 +247,15 @@ def strokes(letter):
 		"ラ": (10, [([(1, 0.5), (9.5, 0.5)], 0), ([(0, 4.2), (10, 4.2), (8.4, 8.6), (2.4, h)], 0)]),
 		"ロ": (10, [([(0, 1), (10, 1), (10, 11.5), (0, 11.5), (0, 1)], 0)]),
 		"ン": (w, [([(0.5, 1), (4, 3.2)], 0), ([(w, 2.5), (7.5, 8.5), (0.5, h)], 0)]),
+		"メ": (w, [([(9, 0), (6, 7), (0, h)], 0), ([(1.5, 3.5), (9.5, 10)], 0)]),
+		"ニ": (w, [([(1.2, 2), (9.3, 2)], 0), ([(0, 10.5), (w, 10.5)], 0)]),
+		"ュ": (8.6, [([(1, 6), (6.4, 6), (5.8, 11.6)], 0), ([(0, 11.6), (8.6, 11.6)], 0)]),
 		"ー": (w, [([(0, 6), (w, 6)], 0)]),
 	}[letter]
 
 
-def title(text):
-	"""(its width in cells, its cells row by row): 4 bits a dot."""
+def title(text, size=1.0):
+	"""(its width in cells, its cells row by row): 4 bits a dot. `size`: the letters', the strokes with them."""
 	parts, x = [], 2.6
 	for letter in text:
 		width, lines = strokes(letter)
@@ -260,8 +263,11 @@ def title(text):
 			path = rounded(points, r) if r else points
 			parts += [bar(x + a[0], 2.2 + a[1], x + b[0], 2.2 + b[1], PEN) for a, b in zip(path, path[1:]) if math.dist(a, b) > 1e-6]
 		x += width + 2 * PEN + 2.6
-	cells = math.ceil((x + 1) / 8)
+	cells = math.ceil((x + 1) * size / 8)
 	dots = bytearray(cells * 8 * TITLE_HEIGHT)
+	above = (TITLE_HEIGHT - TITLE_HEIGHT * size) / 2
+	if size != 1:
+		parts = [lambda px, py, p=p: p(px / size, (py - above) / size) * size for p in parts]
 	for y in range(TITLE_HEIGHT):
 		for px in range(cells * 8):
 			d = min(p(px + 0.5, y + 0.5) for p in parts)

@@ -11,6 +11,7 @@ order, and what each step still lacks.
 | | **An SDK disc starts** through its IP.BIN, with the services and the backup library | `boot-*`, `backup-*`; the colour disc is green on Mednafen |
 | 1 | **The state a program finds**, against the console's BIOS ([`first-state.md`](first-state.md)) | `state`, `slave`: the same as the console's, or written down with its reason |
 | 4 | **The start and the menu are cubes**: at power on six fall on the water, and each is an option | `menu-cubes`, `menu-fall`, at 60 frames a second on chevoz. //? Not tried on a TV at 50 Hz |
+| | **The start with a disc in** (#7): four cubes of each option fall with no floor in sight, for as long as the drive takes; then we look down, and on the floor they say CHEVIMAN PORTS | `menu-rain`, at 60 frames a second on chevoz, with nothing of it left to the program (`state`); seen whole on Mednafen, Ymir and Yabause too, and the disc after it. //? The VDP1's time for its 24 cubes, on a console |
 | 5 | **SAVES and SETTINGS** | `saves-*`, `settings-*`. //? Turned off while a save is written over another, the old one is lost: the library can't change a name. What to do at power on is in SMEM1, under a mark of this ROM's: //? what the console's BIOS keeps in SMEM1 to SMEM3 isn't known |
 | 5b | **DISC and CONTROLLERS**. The Saturn pad and the 3D Control Pad are drawn, the other nine kinds are in words | `menu-*` |
 | 6 | **MUSIC**. The disc is as Sebas asked: the Dreamcast player's, in blue | `music-*`; played on Ymir and Mednafen too |
@@ -21,7 +22,6 @@ order, and what each step still lacks.
 
 | | Step | Done when |
 |---|---|---|
-| | **The start with a disc in** (#7, work in progress): many cubes fall, each option's 3 or 4 times, and CHEVIMANPORTS at the end | the animation plays whole and the disc starts after it, with nothing of it left to the program |
 | 2 | **Commercial games.** `tests/games.py` runs them and writes the report. Daytona USA (American and Japanese) gets to a race: its first file goes to 06003000H, over the rest of the IP.BIN, and the ROM refused it until 29-12-2026. //? Its saves, its music and a whole race weren't checked. The ports made with Janus were run too, and one found the slave's start too fast ([`first-state.md`](first-state.md)) | ten of them reach their title on chevoz and on Mednafen, or each has an issue that says what it lacks |
 | 3 | **No disc, a wrong disc, the lid opened.** With no disc the menu comes up by itself; a wrong disc says what is wrong with it | the disc starts when it is put in later, and the lid opened stops what is being read |
 | 7 | **Cartridges.** One with a program of its own starts, by the SAROO's firmware's layout (`cartridge`, on a RAM cartridge the test writes). //? How the console's BIOS enters one, and with what registers, is in no source here | each kind of cartridge at hand does what is written for it, and with no cartridge nothing changes |

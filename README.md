@@ -1,10 +1,12 @@
 # saturn-bios: an open boot ROM for the Sega Saturn
 
-The Saturn turns on, six cubes fall on the water, and your disc starts. Or you press START, and they are a menu: your saves,
-your controllers, a music player, your settings. It is 512 KB, the size of the console's own BIOS, with none of Sega's code or
+The Saturn turns on, cubes rain past you, you look down, and there they are. Then your disc starts. Or you press START, and they are
+a menu: your saves, your controllers, a music player, your settings. It is 512 KB, the size of the console's own BIOS, with none of Sega's code or
 data in it, and it goes where that one goes.
 
-![Six cubes fall on the water and become the menu](docs/img/start.gif)
+| With a disc in | With none, or with START |
+|---|---|
+| ![Cubes fall over a ringed planet, and from above they say CHEVIMAN PORTS](docs/img/rain.gif) | ![Six cubes fall on the water and become the menu](docs/img/start.gif) |
 
 [Download](https://github.com/cheviman/saturn-bios/releases) · [Try it in an emulator](#try-it-in-an-emulator) ·
 [What starts on it](#what-starts-on-it) · [Build it](#build-it) · [Report a problem](https://github.com/cheviman/saturn-bios/issues)
@@ -194,8 +196,8 @@ the screen: 2,001 checks. No console BIOS is needed.
 
 | Folder | What |
 |---|---|
-| `src/` | the ROM. `boot.c` starts the console and the disc, `services.c` has what programs call, `cdblock.c` the drive, `backup.c` the saves' library; `menu.c`, `disc.c`, `controllers.c`, `saves.c`, `music.c` and `settings.c` are what you see |
-| `assets/` | the programs that draw the pictures, work out the cubes' fall and hold the words in each language |
+| `src/` | the ROM. `boot.c` starts the console and the disc, `services.c` has what programs call, `cdblock.c` the drive, `backup.c` the saves' library; `rain.c` is the start with a disc in; `menu.c`, `disc.c`, `controllers.c`, `saves.c`, `music.c` and `settings.c` are what you see |
+| `assets/` | the programs that draw the pictures, work out the menu cubes' fall and hold the words in each language |
 | `tests/` | the checks |
 | `docs/` | [the plan](docs/plan.md), [what a program finds](docs/first-state.md) and [the clean room's rules](docs/cleanroom.md) |
 

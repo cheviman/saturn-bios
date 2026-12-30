@@ -4,7 +4,7 @@ Name:         build.py
 Description:  Builds saturn-bios: build/saturn-bios.bin, the 512 KB of the console's boot ROM, and its .elf and .map.
 Version:      0.1.0
 Created:      29-12-2026
-Modified:     29-12-2026
+Modified:     30-12-2026
 Author:       Sebastian Toyos
 
     python build.py [--toolchain <folder with bin/sh2eb-elf-gcc>] [--test [--only <regex>]]
@@ -23,11 +23,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "assets"))
 import art
 import cd
 import pads
+import rain
 import texts
 
 HERE = Path(__file__).resolve().parent
 ROM_BYTES = 0x80000
-SOURCES = ["boot", "services", "cdblock", "backup", "pads", "text", "font", "cubes", "menu", "disc", "controllers", "saves", "music", "settings"]
+SOURCES = ["boot", "services", "cdblock", "backup", "pads", "text", "font", "cubes", "rain", "menu", "disc", "controllers", "saves", "music", "settings"]
 FLAGS = ["-m2", "-mb", "-Os", "-ffreestanding", "-fno-tree-loop-distribute-patterns", "-nostdlib", "-Wall", "-Wextra",
 	"-Werror", "-Wl,--no-warn-rwx-segments"]
 
@@ -45,6 +46,7 @@ def build(toolchain, out, flags=()):
 	art.build(out)
 	pads.build(out)
 	cd.build(out)
+	rain.build(out)
 	texts.build(out)
 	subprocess.run([tool(toolchain, "sh2eb-elf-gcc"), *FLAGS, *flags, f"-Wa,-I{out}", "-T", str(src / "bios.ld"), str(src / "start.S"),
 		*(str(src / f"{name}.c") for name in SOURCES), "-lgcc", f"-Wl,-Map={out / 'saturn-bios.map'}", "-o", str(elf)],

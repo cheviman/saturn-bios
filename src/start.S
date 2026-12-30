@@ -4,7 +4,7 @@
  *              RAM's vector tables point to and the SCU interrupts' dispatcher. Not the console's BIOS.
  * Version:     0.5.0
  * Created:     26-12-2026
- * Modified:    29-12-2026
+ * Modified:    30-12-2026
  * Author:      Sebastian Toyos
  *
  * Written from the SH7604 hardware manual, the SCU User's Manual, the SH C ABI and bios.h's addresses of the
@@ -145,6 +145,11 @@ _pictures:
 	.global	_cd_dots
 _cd_dots:
 	.incbin	"cd.bin"
+/* The start with a disc in (rain.py). */
+	.align	2
+	.global	_rain_art
+_rain_art:
+	.incbin	"rain.bin"
 /* What the screens say in the other languages (texts.py). */
 	.align	2
 	.global	_texts

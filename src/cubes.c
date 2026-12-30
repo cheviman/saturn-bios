@@ -5,7 +5,7 @@
  *              put in perspective here, a frame at a time.
  * Version:     0.1.0
  * Created:     29-12-2026
- * Modified:    29-12-2026
+ * Modified:    30-12-2026
  * Author:      Sebastian Toyos
  *
  * Sources: ST-013-R3 (VDP1) for the command tables, the colour lookup tables and the Gouraud shading; ST-058-R2 (VDP2) for the
@@ -36,17 +36,19 @@
 #define COAG		REG16(0x25F80116)
 #define COAB		REG16(0x25F80118)
 
-/* The VDP1's memory: a first table that goes to one of two lists, the one being drawn while the other is written. */
-#define LIST_AT		0x0400
-#define LIST_BYTES	0x0C00
-#define SHADES_AT	0x1C00		/* a Gouraud table for each face, a set for each list */
-#define SHADES_BYTES	0x0200
+/* The VDP1's memory: a first table that goes to one of two lists, the one being drawn while the other is written. A list has a
+ * table for each face that is seen, three a cube at the most, and as many for what the water gives back. */
+#define SHADES_AT	0x0400		/* a Gouraud table for each face, a set for each list */
+#define SHADES_BYTES	0x0400
 #define COLOURS_AT	0x2000		/* a lookup table of 16 colours a cube */
 #define FACES_AT	0x2800
 #define DISC_AT		0x5800		/* behind the faces: the disc's dots, and its colours where the cubes have theirs */
 #define DISC_SIDE	128
 #define DISC_BYTES	(DISC_SIDE * DISC_SIDE / 2)
 #define DISC_COLOURS	(COLOURS_AT + CUBES * 32)
+#define LETTERS_AT	0x7800		/* rain.py's faces */
+#define LIST_AT		0xE000
+#define LIST_BYTES	0x1400
 
 #define TABLE		32		/* a command table's bytes */
 #define TO_LINK		0x5000		/* CMDCTRL: nothing drawn, and on to CMDLINK */
@@ -71,19 +73,25 @@
 #define HORIZON		112		/* art.py's */
 #define MIDDLE		160
 #define LENS		256		/* dots a side has at a distance of one */
-#define EYE		4915		/* the eye's height over the water: 1.2 */
 #define NEAR		900
+#define NEAREST		5300		/* one with its middle nearer isn't drawn: a corner of it may be behind us */
+#define CLEAR		128		/* room enough between two cubes for the sums' errors */
+#define SHADOW		(MIRROR + 7)	/* a colour that no reflection has: black */
 
 /* In low work RAM, behind the menu's (menu.h). */
 struct cubes_work
 {
 	uint32_t list;			/* the one to write next */
 	uint32_t ready;			/* it is written: 1 + its number */
-	int32_t glow[CUBES];		/* what the colours in the VDP1 were made with */
-	uint16_t mirror[CUBES];		/* and each one's face colour */
-	struct cube fresh[CUBES];
+	int32_t glow[CUBES_MOST];	/* what the colours in the VDP1 were made with */
+	int32_t fresh[CUBES_MOST];	/* and what they are to be made with next */
+	uint32_t count;			/* the cubes there are */
+	uint32_t water;			/* and they are on it: it moves */
 };
 #define C		((struct cubes_work *)(ROM_WORK + 0x30000))
+
+/* The drawing is for speed and the rest for size: 24 cubes are to be ready within a frame. */
+#define FAST	__attribute__((optimize("O2")))
 
 struct point
 {
@@ -101,6 +109,8 @@ static const struct
 	{ { 2, 3, 1, 0 }, 2, -1 }, { { 3, 7, 5, 1 }, 0, 1 }, { { 6, 2, 0, 4 }, 0, -1 },
 	{ { 6, 7, 3, 2 }, 1, 1 }, { { 0, 1, 5, 4 }, 1, -1 }, { { 7, 6, 4, 5 }, 2, 1 },
 };
+
+#define UPPER	3		/* the face that looks up */
 
 int32_t sine(uint32_t turn)
 {
@@ -137,7 +147,9 @@ void cubes_start(void)
 		REG16(at + 2 * TABLE) = END;
 	}
 	C->list = C->ready = 0;
-	for(uint32_t i = 0; i < CUBES; i++) C->glow[i] = -1;
+	for(uint32_t i = 0; i < CUBES_MOST; i++) C->glow[i] = -1;
+	C->count = CUBES;
+	C->water = 1;
 	/* The frame buffers change every frame, each erased to 0, nothing, once it was shown (ST-013-R3, FBCR and PTMR). */
 	TVMR = 0;
 	EWDR = 0;
@@ -200,6 +212,11 @@ void cube_fall(struct cube *cube, uint32_t i, uint32_t frame)
 	m[2][2] = 16384 - ((x * x + y * y) >> 13);
 }
 
+void letters_start(const uint8_t *faces)
+{
+	for(uint32_t i = 0; i < LETTERS * FACE_BYTES; i += 4) REG32(VDP1_VRAM + LETTERS_AT + i) = *(const uint32_t *)(faces + i);
+}
+
 /* ---- the colours ------------------------------------------------------------------------------------------------ */
 
 static uint32_t rgb(const int32_t *c)
@@ -213,12 +230,12 @@ static void colours_put(uint32_t i, int32_t glow)
 	static const int8_t own[CUBES][3] = { { 5, 22, 10 }, { 3, 18, 27 }, { 28, 7, 8 }, { 18, 9, 28 }, { 30, 11, 20 }, { 29, 20, 3 } };
 	static const int8_t grey[3] = { 8, 11, 19 }, sign[3] = { 17, 20, 27 };
 	static const int8_t more[] = { -12, 7, -5, 0, -2 };
-	const uint32_t at = VDP1_VRAM + COLOURS_AT + i * 32;
+	const uint32_t at = VDP1_VRAM + COLOURS_AT + i * 32, option = i % CUBES;
 	int32_t face[3], mark[3], c[3];
 
 	for(uint32_t k = 0; k < 3; k++)
 	{
-		face[k] = grey[k] + ((own[i][k] - grey[k]) * glow >> 8);
+		face[k] = grey[k] + ((own[option][k] - grey[k]) * glow >> 8);
 		mark[k] = sign[k] + ((31 - sign[k]) * glow >> 8);
 	}
 	for(uint32_t dot = 0; dot < 11; dot++)
@@ -240,7 +257,7 @@ static void colours_put(uint32_t i, int32_t glow)
 
 /* A face's shades at its corners: more light where it looks to the left, up and to us, and towards its upper edge. 16 leaves
  * the colour as it is (ST-013-R3, Gouraud shading). */
-static void shades_put(uint32_t at, const struct cube *cube, uint32_t f, const int32_t corner[8][3])
+static void FAST shades_put(uint32_t at, const struct cube *cube, uint32_t f, const int32_t corner[8][3])
 {
 	const int32_t *n = cube->side[faces[f].side];
 	const int32_t light = faces[f].way * (-8 * n[0] + 11 * n[1] - 8 * n[2]) >> 14;
@@ -264,8 +281,11 @@ static int32_t along(const int32_t *n, const int32_t *v)
  *
  * Between two cubes that don't touch there is a plane, and the one at the eye's side of it is never hidden by the other. The
  * planes tried are the ones of their faces, and the one that leaves most room between them is taken. The distance alone doesn't
- * tell: in the row all six are as far, and each one's side goes behind the next one towards the middle. */
-static uint32_t behind(const struct cube *a, const struct cube *b)
+ * tell: in the row all six are as far, and each one's side goes behind the next one towards the middle.
+ *
+ * With room `enough` a plane is taken with no more looked for, for time: any of them is right about its two cubes, but the ones with
+ * less room say more often that one hides the other when it doesn't, and three of those can go round in a ring. */
+static uint32_t FAST behind(const struct cube *a, const struct cube *b, int32_t enough)
 {
 	const int32_t apart[3] = { b->x - a->x, b->y - a->y, b->z - a->z };
 	const int32_t *plane = a->side[0];
@@ -289,6 +309,7 @@ static uint32_t behind(const struct cube *a, const struct cube *b)
 		plane = n;
 		from = side * (i < 3 ? 2048 : reach);
 		to = d - side * (i < 3 ? reach : 2048);
+		if(room > enough) break;
 	}
 	if(most < 0) from = to = (from + to) / 2;	/* they are one in the other by a little, as they hit */
 	for(uint32_t under = 0; under < 2; under++)
@@ -302,14 +323,14 @@ static uint32_t behind(const struct cube *a, const struct cube *b)
 }
 
 /* The order to draw them in, what is behind first: `after[i]` has a bit for each one that goes before i. */
-static void order_put(uint8_t order[CUBES], const uint8_t after[CUBES], const struct cube *cubes)
+static void FAST order_put(uint8_t *order, const uint32_t *after, const struct cube *cubes, uint32_t count)
 {
-	uint32_t left = (1 << CUBES) - 1;
+	uint32_t left = (1u << count) - 1;
 
-	for(uint32_t k = 0; k < CUBES; k++)
+	for(uint32_t k = 0; k < count; k++)
 	{
 		int32_t next = -1, free = 0;
-		for(int32_t i = 0; i < CUBES; i++)
+		for(int32_t i = 0; i < (int32_t)count; i++)
 		{
 			if(!(left >> i & 1)) continue;
 			const int32_t now = !(after[i] & left);
@@ -321,41 +342,77 @@ static void order_put(uint8_t order[CUBES], const uint8_t after[CUBES], const st
 	}
 }
 
-void cubes_draw(const struct cube *cubes)
+/* Where it is on the screen. 32 bits hold the products: what is drawn is at less than 16 sides from us, 65536, and the scale is 18641
+ * at the most, at NEAR. */
+static inline struct point point_of(int32_t x, int32_t y, int32_t z)
 {
-	const uint32_t list = C->list, first = VDP1_VRAM + LIST_AT + list * LIST_BYTES + 2 * TABLE;
-	uint32_t at = first, shades = SHADES_AT + list * SHADES_BYTES;
+	const int32_t scale = (LENS << 16) / clamp(z, NEAR, 1 << 20);
+
+	return (struct point){ (int16_t)clamp(MIDDLE + ((x * scale) >> 16), -900, 900),
+		(int16_t)clamp(HORIZON - (((y - EYE) * scale) >> 16), -900, 900) };
+}
+
+void FAST cubes_draw(const struct cube *cubes, uint32_t count, const int32_t (*shadows)[4][3])
+{
+	const uint32_t list = C->list, passes = shadows ? 1 : 2;
+	uint32_t at = VDP1_VRAM + LIST_AT + list * LIST_BYTES + 2 * TABLE, shades = SHADES_AT + list * SHADES_BYTES;
 	int32_t corner[8][3];
 	struct point seen[8];
-	uint8_t order[2][CUBES], after[2][CUBES] = { { 0 } };
+	uint8_t order[2][CUBES_MOST];
+	uint32_t after[2][CUBES_MOST] = { { 0 } };
+	struct { int32_t x, y, reach; } round[CUBES_MOST];
 
-	for(uint32_t i = 0; i < CUBES; i++)
-		for(uint32_t j = i + 1; j < CUBES; j++)
+	/* The circle each is in on the screen: two whose circles are apart hide nothing of each other. 0.87 is a cube's middle to its
+	 * corner. Only looked at for the many over a floor: the menu's six are all asked about. */
+	for(uint32_t i = 0; i < count; i++)
+	{
+		const struct point middle = point_of(cubes[i].x, cubes[i].y, cubes[i].z);
+		round[i].x = middle.x;
+		round[i].y = middle.y;
+		round[i].reach = cubes[i].z < NEAREST ? -10000 : LENS * 3600 / (cubes[i].z - 3600) + 2;
+	}
+	for(uint32_t i = 0; i < count; i++)
+		for(uint32_t j = i + 1; j < count; j++)
 		{
-			const uint32_t which = behind(&cubes[i], &cubes[j]);
-			for(uint32_t under = 0; under < 2; under++)
+			if(shadows)
 			{
-				if(which >> under * 2 & 1) after[under][j] |= (uint8_t)(1 << i);
-				if(which >> under * 2 & 2) after[under][i] |= (uint8_t)(1 << j);
+				const int32_t x = round[i].x - round[j].x, y = round[i].y - round[j].y, reach = round[i].reach + round[j].reach;
+				if(x > reach || x < -reach || y > reach || y < -reach) continue;
+			}
+			const uint32_t which = behind(&cubes[i], &cubes[j], shadows ? CLEAR : 1 << 30);
+			for(uint32_t under = 0; under < passes; under++)
+			{
+				if(which >> under * 2 & 1) after[under][j] |= 1u << i;
+				if(which >> under * 2 & 2) after[under][i] |= 1u << j;
 			}
 		}
-	for(uint32_t under = 0; under < 2; under++) order_put(order[under], after[under], cubes);
-	for(uint32_t mirrored = 2; mirrored--; )	/* the reflections, and then the cubes over them */
-		for(uint32_t k = 0; k < CUBES; k++)
+	for(uint32_t under = 0; under < passes; under++) order_put(order[under], after[under], cubes, count);
+	for(uint32_t i = 0; shadows && i < count; i++)
+	{
+		struct point p[4];
+		if(!shadows[i][0][2]) continue;
+		for(uint32_t v = 0; v < 4; v++) p[v] = point_of(shadows[i][v][0], shadows[i][v][1], shadows[i][v][2]);
+		table(at, POLYGON, MODE_POLYGON, SHADOW, 0, 0, p, 0);
+		at += TABLE;
+	}
+	for(uint32_t mirrored = passes; mirrored--; )	/* the reflections, and then the cubes over them */
+		for(uint32_t k = 0; k < count; k++)
 		{
 			const uint32_t i = order[mirrored][k];
 			const struct cube *cube = &cubes[i];
+			int32_t above = 900, below = -900;
+			if(shadows && cube->z < NEAREST) continue;
 			for(uint32_t v = 0; v < 8; v++)
 			{
 				for(uint32_t a = 0; a < 3; a++)
 					corner[v][a] = ((v & 1 ? cube->side[0][a] : -cube->side[0][a]) + (v & 2 ? cube->side[1][a] : -cube->side[1][a]) +
 						(v & 4 ? cube->side[2][a] : -cube->side[2][a])) >> 3;
-				const int32_t z = clamp(cube->z + corner[v][2], NEAR, 1 << 20);
-				const int32_t y = mirrored ? -(cube->y + corner[v][1]) : cube->y + corner[v][1];
-				const int32_t scale = (LENS << 16) / z;
-				seen[v].x = (int16_t)clamp(MIDDLE + (int32_t)(((int64_t)(cube->x + corner[v][0]) * scale) >> 16), -900, 900);
-				seen[v].y = (int16_t)clamp(HORIZON - (int32_t)(((int64_t)(y - EYE) * scale) >> 16), -900, 900);
+				const int32_t y = cube->y + corner[v][1];
+				seen[v] = point_of(cube->x + corner[v][0], mirrored ? -y : y, cube->z + corner[v][2]);
+				if(seen[v].y < above) above = seen[v].y;
+				if(seen[v].y > below) below = seen[v].y;
 			}
+			if(below < 0 || above >= LINES) continue;
 			for(uint32_t f = 0; f < 6; f++)
 			{
 				struct point p[4];
@@ -366,15 +423,18 @@ void cubes_draw(const struct cube *cubes)
 				if(mirrored) table(at, POLYGON, MODE_POLYGON, MIRROR + 1 + i * 8 + f, 0, 0, p, 0);
 				else
 				{
+					const uint32_t picture = f == UPPER && cube->letter ? LETTERS_AT + (cube->letter - 1) * FACE_BYTES : FACES_AT + i % CUBES * FACE_BYTES;
 					shades_put(VDP1_VRAM + shades, cube, f, (const int32_t (*)[3])corner);
-					table(at, SPRITE, MODE_SPRITE, (COLOURS_AT + i * 32) / 8, FACES_AT + i * FACE_BYTES, FACE_SIZE / 8 << 8 | FACE_SIZE, p, shades);
+					table(at, SPRITE, MODE_SPRITE, (COLOURS_AT + i * 32) / 8, picture, FACE_SIZE / 8 << 8 | FACE_SIZE, p, shades);
 					shades += 8;
 				}
 				at += TABLE;
 			}
 		}
 	REG16(at) = END;
-	for(uint32_t i = 0; i < CUBES; i++) C->fresh[i].glow = cubes[i].glow;
+	for(uint32_t i = 0; i < count; i++) C->fresh[i] = cubes[i].glow;
+	C->count = count;
+	C->water = !shadows;
 	C->ready = list + 1;
 }
 
@@ -396,7 +456,7 @@ void disc_start(const uint8_t *dots, const uint16_t front[16], const uint16_t ba
 }
 
 /* A sine between two of the table's steps: 65536 a turn. */
-static int32_t sine_fine(uint32_t turn)
+int32_t sine_fine(uint32_t turn)
 {
 	const int32_t from = sine(turn >> 8), to = sine((turn >> 8) + 1);
 
@@ -458,8 +518,9 @@ void cubes_show(uint32_t frame)
 		C->list = !(C->ready - 1);
 		C->ready = 0;
 	}
-	for(uint32_t i = 0; i < CUBES; i++)
-		if(C->glow[i] != C->fresh[i].glow) colours_put(i, C->glow[i] = C->fresh[i].glow);
+	for(uint32_t i = 0; i < C->count; i++)
+		if(C->glow[i] != C->fresh[i]) colours_put(i, C->glow[i] = C->fresh[i]);
+	if(!C->water) return;
 	/* The nearer to us, the longer and wider the waves; the table's longs have the dots in their upper half. */
 	for(uint32_t y = HORIZON; y < LINES; y++)
 	{

@@ -5,7 +5,7 @@
  *              settings.c). What those screens are made with, a frame and the drive's disc, is here too.
  * Version:     0.1.0
  * Created:     29-12-2026
- * Modified:    29-12-2026
+ * Modified:    30-12-2026
  * Author:      Sebastian Toyos
  */
 
@@ -40,6 +40,11 @@ uint16_t screen_frame(void)
 {
 	frame();
 	return W->pressed;
+}
+
+int start_held(uint16_t button)
+{
+	return (W->held & button) != 0;
 }
 
 uint32_t screen_count(void)
@@ -113,7 +118,7 @@ static const struct
 /* A frame of the cubes: they are drawn while the last ones are shown. */
 static void cubes_frame(void)
 {
-	cubes_draw(W->cube);
+	cubes_draw(W->cube, CUBES, 0);
 	frame();
 }
 
@@ -223,7 +228,7 @@ enum drive drive_now(uint32_t *where)
 }
 
 /* The disc that drive_now found has no data: there is nothing in it to start but its music. */
-static int only_music(void)
+int only_music(void)
 {
 	for(uint32_t i = 0; i < TOC_LONGS - 3 && W->toc[i] != 0xFFFFFFFF; i++) if(W->toc[i] >> 24 & 0x40) return 0;
 	return 1;
@@ -263,6 +268,18 @@ static enum go fall(uint32_t stay)
 	}
 }
 
+/* Whether to start with the rain: there is, or there may be, a disc, and it is what is to be started. */
+static int rains(void)
+{
+#ifdef MENU_ALWAYS
+	return 0;
+#else
+	const enum start_way way = ((struct state *)STATE_AT)->start;
+
+	return way != START_MENU && !(way == START_CART_FIRST && cart_there()) && drive_now(0) != DRIVE_EMPTY && !menu_asked();
+#endif
+}
+
 /* The option's screen, with its cube on ours, and the cube back in its row. */
 static void open(int at)
 {
@@ -284,6 +301,15 @@ enum go menu(uint32_t stay)
 	int waiting = 0;		/* chosen before the drive had the disc: it goes by itself once it has */
 
 	for(uint32_t i = 0; i < WORK_BYTES / 4; i++) ((uint32_t *)W)[i] = 0;
+	if(!stay && rains())
+	{
+		int asked = 0;
+		go = rain(&asked);
+		if(go == GO_DISC || go == GO_CART) goto leave;
+		/* The menu: with the cubes in their row if it was asked for, and falling if there was no disc after all. */
+		for(uint32_t i = 0; i < WORK_BYTES / 4; i++) ((uint32_t *)W)[i] = 0;
+		stay = go == GO_MUSIC ? MENU_MUSIC : (uint32_t)asked;
+	}
 	scene_start();
 	cubes_start();
 	go = stay == MENU_MUSIC ? GO_MUSIC : fall(stay);
@@ -337,6 +363,7 @@ enum go menu(uint32_t stay)
 		open(at);
 	}
 	light_go(0, -255);
+leave:
 	/* Both frame buffers erased, and the VDP1's last addresses at 0, as the console leaves them (docs/first-state.md). */
 	cubes_hide();
 	for(uint32_t i = 0; i < 3; i++) vblank_wait();
