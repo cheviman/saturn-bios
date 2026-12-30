@@ -33,13 +33,88 @@ data in it, and it goes where that one goes.
 
 ### In your language
 
-| English | Deutsch | Français |
+| | | |
 |---|---|---|
-| ![English](docs/img/en/settings.png) | ![Deutsch](docs/img/de/settings.png) | ![Français](docs/img/fr/settings.png) |
+| ![English: the menu](docs/img/en/menu.png) | ![Deutsch: the menu](docs/img/de/menu.png) | ![Français: the menu](docs/img/fr/menu.png) |
+| **English** | **Deutsch** | **Français** |
+| ![Español: the menu](docs/img/es/menu.png) | ![Italiano: the menu](docs/img/it/menu.png) | ![日本語: the menu](docs/img/ja/menu.png) |
 | **Español** | **Italiano** | **日本語** |
-| ![Español](docs/img/es/settings.png) | ![Italiano](docs/img/it/settings.png) | ![日本語](docs/img/ja/settings.png) |
 
-Every screen in every language is in [`docs/img`](docs/img). No one who speaks German, French, Italian or Japanese has read them
+And every screen, in each one:
+
+<details>
+<summary><b>English</b></summary>
+
+| | |
+|---|---|
+| ![English: menu](docs/img/en/menu.png) | ![English: controllers](docs/img/en/controllers.png) |
+| ![English: controllers-3d](docs/img/en/controllers-3d.png) | ![English: music](docs/img/en/music.png) |
+| ![English: saves](docs/img/en/saves.png) | ![English: disc](docs/img/en/disc.png) |
+| ![English: settings](docs/img/en/settings.png) |  |
+
+</details>
+
+<details>
+<summary><b>Deutsch</b></summary>
+
+| | |
+|---|---|
+| ![Deutsch: menu](docs/img/de/menu.png) | ![Deutsch: controllers](docs/img/de/controllers.png) |
+| ![Deutsch: controllers-3d](docs/img/de/controllers-3d.png) | ![Deutsch: music](docs/img/de/music.png) |
+| ![Deutsch: saves](docs/img/de/saves.png) | ![Deutsch: disc](docs/img/de/disc.png) |
+| ![Deutsch: settings](docs/img/de/settings.png) |  |
+
+</details>
+
+<details>
+<summary><b>Français</b></summary>
+
+| | |
+|---|---|
+| ![Français: menu](docs/img/fr/menu.png) | ![Français: controllers](docs/img/fr/controllers.png) |
+| ![Français: controllers-3d](docs/img/fr/controllers-3d.png) | ![Français: music](docs/img/fr/music.png) |
+| ![Français: saves](docs/img/fr/saves.png) | ![Français: disc](docs/img/fr/disc.png) |
+| ![Français: settings](docs/img/fr/settings.png) |  |
+
+</details>
+
+<details>
+<summary><b>Español</b></summary>
+
+| | |
+|---|---|
+| ![Español: menu](docs/img/es/menu.png) | ![Español: controllers](docs/img/es/controllers.png) |
+| ![Español: controllers-3d](docs/img/es/controllers-3d.png) | ![Español: music](docs/img/es/music.png) |
+| ![Español: saves](docs/img/es/saves.png) | ![Español: disc](docs/img/es/disc.png) |
+| ![Español: settings](docs/img/es/settings.png) |  |
+
+</details>
+
+<details>
+<summary><b>Italiano</b></summary>
+
+| | |
+|---|---|
+| ![Italiano: menu](docs/img/it/menu.png) | ![Italiano: controllers](docs/img/it/controllers.png) |
+| ![Italiano: controllers-3d](docs/img/it/controllers-3d.png) | ![Italiano: music](docs/img/it/music.png) |
+| ![Italiano: saves](docs/img/it/saves.png) | ![Italiano: disc](docs/img/it/disc.png) |
+| ![Italiano: settings](docs/img/it/settings.png) |  |
+
+</details>
+
+<details>
+<summary><b>日本語</b></summary>
+
+| | |
+|---|---|
+| ![日本語: menu](docs/img/ja/menu.png) | ![日本語: controllers](docs/img/ja/controllers.png) |
+| ![日本語: controllers-3d](docs/img/ja/controllers-3d.png) | ![日本語: music](docs/img/ja/music.png) |
+| ![日本語: saves](docs/img/ja/saves.png) | ![日本語: disc](docs/img/ja/disc.png) |
+| ![日本語: settings](docs/img/ja/settings.png) |  |
+
+</details>
+
+No one who speaks German, French, Italian or Japanese has read them
 yet: if you do, [tell us what sounds wrong](https://github.com/cheviman/saturn-bios/issues). The words are all in
 [`assets/texts.py`](assets/texts.py).
 
