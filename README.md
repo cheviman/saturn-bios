@@ -165,7 +165,7 @@ the console's own.
 | Discs made with [Janus](https://github.com/cheviman/saturn-fullset) | ports being made with it, Diablo, OutRunners, Sonic 2 and Sonic Rush among them. With `IP_CODE OWN` (in its repository, after 0.1.0) a disc carries none of Sega's start-up code, and starts here all the same |
 
 [The compatibility list](docs/compatibility.md) has each game by emulator, and how far it gets. It is one commercial game, so there is a lot left to
-find. Daytona's saves, its music and a whole race weren't checked. One of
+find. Daytona's save goes from the console's own BIOS to this ROM and back; its music and a whole race weren't checked. One of
 the ports goes black after its title on Ymir, and does so there with the console's own BIOS too. If a game doesn't start,
 [open an issue](https://github.com/cheviman/saturn-bios/issues) with its name, its area and what the screen says.
 
@@ -221,6 +221,9 @@ console's BIOS from the outside. Nobody who writes here opens a console BIOS: [t
 
 **Will all my games start?** We don't know yet. See [the compatibility list](docs/compatibility.md). If a game goes wrong with this ROM and not with
 the console's own BIOS, [that is what we want to hear about](https://github.com/cheviman/saturn-bios/issues).
+
+**Are my saves still there if I change from another BIOS?** They should be: they are in the same memory, in the same format. It was seen with
+Daytona USA, both ways, in chevoz. An emulator's save states are another thing: each one is for the BIOS it was made with.
 
 **Does it work on a real Saturn?** We don't know: [we don't have the hardware to write it, and haven't tried it](#on-a-console).
 

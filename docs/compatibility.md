@@ -15,7 +15,7 @@ How far each game gets with this ROM, by emulator. No game was tried on a consol
 
 | Game | Code | Area | chevoz | Ymir | Mednafen | Yabause | ROM | Notes |
 |---|---|---|---|---|---|---|---|---|
-| Daytona USA | MK-81200 | America, Europe | In-game | In-game | Title | No | 0.1.0 | its saves, its music and a whole race weren't checked. Yabause doesn't find the disc, with the console's own BIOS either |
+| Daytona USA | MK-81200 | America, Europe | In-game | In-game | Title | No | 0.1.0, saves 0.2.0 | its saves go both ways between this ROM and the console's BIOS (chevoz). Its music and a whole race weren't checked. Yabause doesn't find the disc, with the console's own BIOS either |
 | Daytona USA | GS-9013 | Japan | - | - | In-game | - | 0.1.0 | it starts on a Japanese, an American and a European console |
 
 The code and the area are the ones in the disc's header: DISC, in the menu, shows them.
