@@ -60,3 +60,8 @@ first four vectors of the work RAM's tables, the resets', had a handler where a 
   entry that is a file: it starts what the console starts, and that too.
 - **An input capture interrupt nobody has taken** (SR at 0, ICIE set, the master's FTI pulsed): the program doesn't go on, on
   this ROM or on the console's BIOS alike. Nothing was changed.
+- **59 of the SDK's samples, frame by frame** (30-12-2026, chevoz of Janus 0.1.0): on this ROM and on the console's BIOS, from the
+  program's first frame, 44 show the same pictures in every frame compared. 12 of the 3D demo's draw as fast as they can and differ in some,
+  as they do on the console's BIOS alone with another CD drive. //? The three `editors` discs, which go at the screen's rate, show the same
+  pictures in the same order, but one is held a frame longer here, 241 frames in, and not on the console's BIOS with
+  either drive. The disc's IP.BIN isn't why (#3): with the usual one it is the same. Not looked into (#2).

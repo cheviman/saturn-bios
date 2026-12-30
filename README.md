@@ -151,7 +151,7 @@ the console's own.
 |---|---|
 | Daytona USA (American) | it gets to a race on chevoz and Ymir, and to its demo on Mednafen |
 | Daytona USA (Japanese) | it gets to a race on Mednafen, and starts there on a Japanese, an American and a European console |
-| Discs made with [Janus](https://github.com/cheviman/saturn-fullset) | ports being made with it, Diablo, OutRunners, Sonic 2 and Sonic Rush among them |
+| Discs made with [Janus](https://github.com/cheviman/saturn-fullset) | ports being made with it, Diablo, OutRunners, Sonic 2 and Sonic Rush among them. With `IP_CODE OWN` (in its repository, after 0.1.0) a disc carries none of Sega's start-up code, and starts here all the same |
 
 It is one commercial game, so there is a lot left to find. Daytona's saves, its music and a whole race weren't checked. One of
 the ports goes black after its title on Ymir, and does so there with the console's own BIOS too. If a game doesn't start,
